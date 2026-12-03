@@ -1,4 +1,4 @@
-TinyCode 的会话生命周期由三个层次协作完成：**CLI 解析层**将命令行参数折叠为一个二选一的 `SessionOption`，**装配层**据此决定调用 `start()` 还是 `attach()`，**TUI 运行时层**则通过 `/new`、`/resume` 等斜杠命令在进程存活期间轮换会话。本文剖析这条完整链路的行为契约与背后的设计取舍——包括为什么 `--continue` 永远不会恢复另一个项目的会话，以及为什么 `/new` 之后工具调用依然可用。
+LiziCode 的会话生命周期由三个层次协作完成：**CLI 解析层**将命令行参数折叠为一个二选一的 `SessionOption`，**装配层**据此决定调用 `start()` 还是 `attach()`，**TUI 运行时层**则通过 `/new`、`/resume` 等斜杠命令在进程存活期间轮换会话。本文剖析这条完整链路的行为契约与背后的设计取舍——包括为什么 `--continue` 永远不会恢复另一个项目的会话，以及为什么 `/new` 之后工具调用依然可用。
 
 ## 三段式生命周期：解析、装配、运行时轮换
 
@@ -6,7 +6,7 @@ TinyCode 的会话生命周期由三个层次协作完成：**CLI 解析层**将
 
 ```mermaid
 stateDiagram-v2
-    [*] --> NewSession : tinycode（裸启动，总是新建）
+    [*] --> NewSession : lizicode（裸启动，总是新建）
     [*] --> Attach : --continue（cwd 匹配成功）
     [*] --> NewSession : --continue（无匹配，stderr 提示后新建）
     [*] --> Attach : --session &lt;id&gt;
@@ -27,10 +27,10 @@ Sources: [sessions.ts](src/cli/sessions.ts#L6-L16)、[session-lifecycle.test.ts]
 
 | 启动方式 | 解析结果 | 特殊行为 |
 |---|---|---|
-| `tinycode` | `{ mode: "new" }` | 总是新会话，无条件 |
-| `tinycode --continue` | `{ mode: "attach", id }` 或 `{ mode: "new" }` | 无匹配时向 stderr 打印提示并降级为新建 |
-| `tinycode --session <id>` | `{ mode: "attach", id: "<id>" }` | 直接附加指定 id |
-| `tinycode -p "<prompt>"` | `undefined`（除非带 `--continue`/`--session`） | 不落盘 |
+| `lizicode` | `{ mode: "new" }` | 总是新会话，无条件 |
+| `lizicode --continue` | `{ mode: "attach", id }` 或 `{ mode: "new" }` | 无匹配时向 stderr 打印提示并降级为新建 |
+| `lizicode --session <id>` | `{ mode: "attach", id: "<id>" }` | 直接附加指定 id |
+| `lizicode -p "<prompt>"` | `undefined`（除非带 `--continue`/`--session`） | 不落盘 |
 
 值得注意的是降级策略：`--continue` 找不到可续接的会话时不抛错、不让启动失败，而是写一行 `"no previous session to continue — starting a fresh one."` 到 stderr 后照常以新会话启动。这保证了 `--continue` 可以作为"尽力续接"的默认习惯使用，即使在新克隆的目录里也不会阻塞工作流。
 
@@ -109,7 +109,7 @@ sequenceDiagram
     SL-->>U: "Started new session xxxxxxxx."
 ```
 
-轮换后的写入隔离由测试逐字节验证：旧文件包含旧消息且不含新消息，新文件反之。这意味着 `/new` 不是删除而是**分叉**——旧会话文件完好保留在 `$TINYCODE_HOME/sessions/` 下，随时可以通过 `/resume <id>` 或下次 `--continue`（前提是它的 mtime 仍是同目录最新）回到它。
+轮换后的写入隔离由测试逐字节验证：旧文件包含旧消息且不含新消息，新文件反之。这意味着 `/new` 不是删除而是**分叉**——旧会话文件完好保留在 `$LIZICODE_HOME/sessions/` 下，随时可以通过 `/resume <id>` 或下次 `--continue`（前提是它的 mtime 仍是同目录最新）回到它。
 
 Sources: [slash.ts](src/tui/slash.ts#L55-L58)、[app.ts](src/tui/app.ts#L166-L170)、[session-lifecycle.test.ts](tests/session-lifecycle.test.ts#L125-L147)、[session-lifecycle.test.ts](tests/session-lifecycle.test.ts#L149-L183)
 

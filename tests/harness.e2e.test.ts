@@ -14,7 +14,7 @@ import { bootstrapHarness, type Harness } from "../src/bootstrap.js";
  * The scripted mock model drives the REAL agent loop through:
  *   bash (run failing test) → read → edit → bash (run passing test) → final
  *
- * This exercises Pi Agent Runtime + TinyCode tools + permissions + context +
+ * This exercises Pi Agent Runtime + LiziCode tools + permissions + context +
  * session persistence as one integrated system.
  */
 
@@ -36,7 +36,7 @@ beforeEach(() => {
       "console.log('all tests passed');",
     ].join("\n"),
   );
-  process.env.TINYCODE_HOME = path.join(workdir, ".tinycode-home");
+  process.env.LIZICODE_HOME = path.join(workdir, ".lizicode-home");
 });
 
 const harnesses: Harness[] = [];

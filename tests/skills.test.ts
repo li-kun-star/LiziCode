@@ -23,7 +23,7 @@ describe("frontmatter parsing", () => {
 
 describe("skill discovery", () => {
   it("finds skills in the fixture project", () => {
-    const skills = discoverSkills(path.join(sampleRoot, ".tinycode", "skills"));
+    const skills = discoverSkills(path.join(sampleRoot, ".lizicode", "skills"));
     expect(skills).toHaveLength(1);
     expect(skills[0]!.name).toBe("code-review");
     expect(skills[0]!.description).toContain("Review code changes");

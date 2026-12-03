@@ -10,7 +10,7 @@ import {
   type TUI,
 } from "@earendil-works/pi-tui";
 import type { AgentEvent } from "@earendil-works/pi-agent-core";
-import type { TinyCodeRuntime } from "../agent/runtime.js";
+import type { LiziCodeRuntime } from "../agent/runtime.js";
 import type { SubAgentManager } from "../agents/manager.js";
 import type { ModelRegistry } from "../model/registry.js";
 import type { McpManager } from "../mcp/manager.js";
@@ -36,12 +36,15 @@ export interface TuiAppDeps {
   mcp?: McpManager;
   subAgents?: SubAgentManager;
   projectRoot: string;
-  /** Shown when launch fell back to mock mode because no provider key exists. */
+  /**
+   * Shown when launch fell back to mock mode because no provider key exists.
+   * 当启动因没有配置 provider key 而回退到 mock 模式时显示的内容。
+   */
   onboarding?: string;
 }
 
 const BANNER = [
-  "TinyCode v1.0 — a minimal Coding Agent built on Pi",
+  "LiziCode v1.0 — a minimal Coding Agent built on Pi",
   `${fg.gray("Type a task, or /help for commands. Ctrl+C aborts/exits.")}`,
 ];
 
@@ -54,6 +57,9 @@ const BANNER = [
  * │ > input (Editor)             │
  * │ status bar                   │
  * └──────────────────────────────┘
+ *
+ * TuiApp 组装全屏界面：上方是可滚动的 transcript 区域，
+ * 下方依次是输入框（Editor）和状态栏。
  */
 export class TuiApp implements SlashContext {
   readonly tui: TUI;
@@ -68,7 +74,7 @@ export class TuiApp implements SlashContext {
   private resolveRun?: () => void;
 
   constructor(
-    readonly runtimeImport: TinyCodeRuntime,
+    readonly runtimeImport: LiziCodeRuntime,
     readonly deps: TuiAppDeps,
   ) {
     this.tui = new TuiAltScreen(new ProcessTerminal());
@@ -106,6 +112,7 @@ export class TuiApp implements SlashContext {
     }
 
     // Slash-command autocomplete.
+    // 斜杠命令的自动补全。
     this.editor.setAutocompleteProvider(
       new CombinedAutocompleteProvider(
         SLASH_COMMAND_NAMES.map((name) => ({ name: name!, description: "" })),
@@ -180,6 +187,9 @@ export class TuiApp implements SlashContext {
   /**
    * First-run guidance when no provider key is configured: explain that the
    * scripted mock model answers until a key exists, and give exact steps.
+   *
+   * 未配置 provider key 时的首次运行引导：说明在配置好 key 之前
+   * 由脚本化的 mock 模型负责应答，并给出具体的配置步骤。
    */
   private showOnboarding(detail: string): void {
     const lines = [
@@ -191,7 +201,7 @@ export class TuiApp implements SlashContext {
       "  2. Add it to your shell profile, e.g.:",
       '       export OPENROUTER_API_KEY="sk-or-v1-…"',
       "     Other accepted names: ANTHROPIC_API_KEY, OPENAI_API_KEY, GROQ_API_KEY, …",
-      "  3. Restart tinycode — or run `tinycode --list-models` to verify.",
+      "  3. Restart lizicode — or run `lizicode --list-models` to verify.",
       "",
       dim("Startup detail:"),
       ...detail.split("\n").map((line) => dim(`  ${line}`)),
@@ -199,7 +209,10 @@ export class TuiApp implements SlashContext {
     this.transcript.addInfo(lines.join("\n"));
   }
 
-  /** Run until the user exits; resolves after the TUI is torn down. */
+  /**
+   * Run until the user exits; resolves after the TUI is torn down.
+   * 持续运行直到用户退出；在 TUI 被拆除后 resolve。
+   */
   run(): Promise<void> {
     this.start();
     return new Promise<void>((resolve) => {
@@ -360,6 +373,10 @@ export class TuiApp implements SlashContext {
    * Shared Ctrl+C / SIGINT behavior: abort a busy run, otherwise require a
    * second press within two seconds to quit. Terminals with ISIG deliver
    * Ctrl+C as SIGINT rather than a byte, so both paths must agree.
+   *
+   * Ctrl+C / SIGINT 共用的处理逻辑：正在运行时中断当前任务，
+   * 否则需在两秒内再次按下才会退出。开启 ISIG 的终端会把 Ctrl+C
+   * 以 SIGINT 而非字节的形式送达，因此两条路径的行为必须一致。
    */
   handleInterrupt(): void {
     if (this.runtimeImport.busy) {
@@ -377,7 +394,10 @@ export class TuiApp implements SlashContext {
 }
 
 
-/** Renders a loader row only while the agent is streaming. */
+/**
+ * Renders a loader row only while the agent is streaming.
+ * 仅在 agent 处于 streaming 状态时渲染一行 loader。
+ */
 class LoaderHost extends Text {
   constructor(private app: TuiApp) {
     super("");

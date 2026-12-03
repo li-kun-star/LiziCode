@@ -1,14 +1,14 @@
 {
-  "name": "tinycode",
+  "name": "lizicode",
   "version": "1.0.0",
-  "description": "A minimal but complete Coding Agent Harness — learn how coding agents work by reading one",
+  "description": "LiziCode — a minimal but complete coding agent harness built on Pi. Every subsystem, ~5k lines of TypeScript, meant to be read.",
   "type": "module",
   "license": "MIT",
   "engines": {
     "node": ">=22.19"
   },
   "bin": {
-    "tinycode": "./dist/cli/index.js"
+    "lizicode": "./dist/cli/index.js"
   },
   "scripts": {
     "dev": "tsx src/cli/index.ts",
@@ -16,7 +16,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "postinstall": "patch-package"
   },
   "dependencies": {
     "@earendil-works/pi-agent-core": "^0.84.3",
@@ -29,6 +30,7 @@
     "@types/node": "^24.0.0",
     "eslint": "^9.30.0",
     "node-pty": "^1.1.0",
+    "patch-package": "^8.0.1",
     "tsx": "^4.20.0",
     "typescript": "^5.8.0",
     "typescript-eslint": "^8.35.0",
@@ -50,10 +52,10 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/helsome/tinycode.git"
+    "url": "git+https://github.com/li-kun-star/LiziCode.git"
   },
   "bugs": {
-    "url": "https://github.com/helsome/tinycode/issues"
+    "url": "https://github.com/li-kun-star/LiziCode/issues"
   },
-  "homepage": "https://github.com/helsome/tinycode#readme"
+  "homepage": "https://github.com/li-kun-star/LiziCode#readme"
 }

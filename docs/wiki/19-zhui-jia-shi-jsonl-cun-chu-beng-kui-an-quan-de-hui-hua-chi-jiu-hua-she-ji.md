@@ -1,4 +1,4 @@
-会话持久化是编码智能体最不容出错的子系统之一：用户可能在任意时刻按下 `Ctrl-C`、关闭终端窗口，甚至直接杀掉进程，而对话历史必须在这些打击下幸存。TinyCode 用三个极小的模块回答了这个问题——`SessionStorage`（纯磁盘语义）、`SessionManager`（内存会话状态绑定）、`types.ts`（判别联合定义记录格式），总计不到 250 行代码。本页剖析这套设计的核心决策：**为什么选择每会话一个 JSONL 文件、只追加不重写的写入模型，以及读取端如何用容忍性解析兑现"崩溃安全"承诺**。
+会话持久化是编码智能体最不容出错的子系统之一：用户可能在任意时刻按下 `Ctrl-C`、关闭终端窗口，甚至直接杀掉进程，而对话历史必须在这些打击下幸存。LiziCode 用三个极小的模块回答了这个问题——`SessionStorage`（纯磁盘语义）、`SessionManager`（内存会话状态绑定）、`types.ts`（判别联合定义记录格式），总计不到 250 行代码。本页剖析这套设计的核心决策：**为什么选择每会话一个 JSONL 文件、只追加不重写的写入模型，以及读取端如何用容忍性解析兑现"崩溃安全"承诺**。
 
 Sources: [storage.ts](src/session/storage.ts#L1-L94)
 
@@ -98,17 +98,17 @@ Sources: [storage.ts](src/session/storage.ts#L38-L63), [manager.ts](src/session/
 
 ## 子系统接线：从 message_end 事件到落盘
 
-存储层并不主动感知代理循环，而是通过事件订阅被动挂接。[bootstrap](src/bootstrap.ts#L104-L113) 在装配阶段创建 `SessionManager` 并根据 CLI 参数决定 `start` 新会话还是 `attach` 既有会话；随后 [TinyCodeRuntime](src/agent/runtime.ts#L57-L64) 向 Pi Agent 订阅事件流，凡遇 `message_end` 事件就把已定稿的消息交给 `session.record()`。
+存储层并不主动感知代理循环，而是通过事件订阅被动挂接。[bootstrap](src/bootstrap.ts#L104-L113) 在装配阶段创建 `SessionManager` 并根据 CLI 参数决定 `start` 新会话还是 `attach` 既有会话；随后 [LiziCodeRuntime](src/agent/runtime.ts#L57-L64) 向 Pi Agent 订阅事件流，凡遇 `message_end` 事件就把已定稿的消息交给 `session.record()`。
 
 ```mermaid
 flowchart LR
     subgraph W["写入侧"]
-        RT["TinyCodeRuntime<br/>订阅 message_end"]
+        RT["LiziCodeRuntime<br/>订阅 message_end"]
         SM["SessionManager.record<br/>标题注入 + 异常吞噬"]
     end
     subgraph S["存储层"]
         SS["SessionStorage<br/>create / appendMessage / load / list"]
-        FS[("~/.tinycode/sessions/&lt;uuidv7&gt;.jsonl")]
+        FS[("~/.lizicode/sessions/&lt;uuidv7&gt;.jsonl")]
     end
     subgraph C["消费侧"]
         BS["bootstrap 装配<br/>start 或 attach"]
@@ -119,7 +119,7 @@ flowchart LR
     SS -.-> CS
 ```
 
-存储目录由 [sessionsDir](src/config/loader.ts#L14-L16) 决定：优先取环境变量 `TINYCODE_HOME`，否则落在 `~/.tinycode/sessions`。会话 id 由 [start](src/session/manager.ts#L24-L31) 通过 `uuidv7()` 生成——v7 版本的 UUID 内嵌毫秒级时间戳，天然按创建时间有序，作为文件名兼具唯一性与可读性。
+存储目录由 [sessionsDir](src/config/loader.ts#L14-L16) 决定：优先取环境变量 `LIZICODE_HOME`，否则落在 `~/.lizicode/sessions`。会话 id 由 [start](src/session/manager.ts#L24-L31) 通过 `uuidv7()` 生成——v7 版本的 UUID 内嵌毫秒级时间戳，天然按创建时间有序，作为文件名兼具唯一性与可读性。
 
 还有一个跨子系统的架构事实值得记录：**JSONL 文件是完整的历史账本，上下文压缩不会改写它**。[compactNow](src/agent/runtime.ts#L89-L97) 只在内存中原地替换 `agent.state.messages`，全程不触碰 SessionStorage——压缩改变的是模型可见的视图，而磁盘上的每一轮原始对话永久保留。这与[工具结果截断策略](17-gong-ju-jie-guo-jie-duan-ce-lue-tou-wei-bao-liu-yu-wan-zheng-shu-chu-gui-dang-wei-gong-jian)一脉相承：内存视图可以做有损优化，持久账本保持无损。
 
@@ -143,6 +143,6 @@ Sources: [session.test.ts](tests/session.test.ts#L31-L112)
 
 ## 小结与延伸阅读
 
-TinyCode 的会话持久化展示了"简单机制 + 严格纪律"的组合拳：JSONL 的行独立性提供了天然的损坏隔离单元，同步追加消除了部分写窗口，容忍性解析兜住了残余风险，而"持久化永不抛出"与"attach 永不重写"两条纪律封死了数据丢失的主要通路。整套方案没有任何一处用到锁、事务或外部依赖，却达成了多数数据库才敢承诺的存活 guarantee。
+LiziCode 的会话持久化展示了"简单机制 + 严格纪律"的组合拳：JSONL 的行独立性提供了天然的损坏隔离单元，同步追加消除了部分写窗口，容忍性解析兜住了残余风险，而"持久化永不抛出"与"attach 永不重写"两条纪律封死了数据丢失的主要通路。整套方案没有任何一处用到锁、事务或外部依赖，却达成了多数数据库才敢承诺的存活 guarantee。
 
 理解了存储格式之后，下一步自然是追问会话如何被选中与轮换——`--continue` 如何按目录匹配、`--session <id>` 如何精确定位、`/new` 如何轮换文件，这些生命周期问题在下一页展开：[会话生命周期：新建、--continue 目录匹配与 /new 轮换](20-hui-hua-sheng-ming-zhou-qi-xin-jian-continue-mu-lu-pi-mai-yu-new-lun-huan)。想了解 bootstrap 装配阶段如何把 SessionManager 编入全局 Harness，可回看 [Harness 装配流程：bootstrap 如何串联全部子系统](7-harness-zhuang-pei-liu-cheng-bootstrap-ru-he-chuan-lian-quan-bu-zi-xi-tong)。

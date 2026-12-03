@@ -7,6 +7,9 @@ import type { SessionHeader, SessionRecord, SessionSummary } from "./types.js";
  * Append-only JSONL storage: one file per session under <dir>/<id>.jsonl.
  * Line 1 is always the session header; every following line is a message.
  * Appends are flushed synchronously so sessions survive hard kills.
+ * 仅追加的 JSONL 存储：每个会话一个文件，位于 <dir>/<id>.jsonl。
+ * 第 1 行永远是会话头部；之后的每一行都是一条消息。
+ * 追加操作同步落盘，因此会话能在进程被强杀后幸存。
  */
 export class SessionStorage {
   constructor(private readonly dir: string) {}
@@ -35,7 +38,10 @@ export class SessionStorage {
     return fs.existsSync(this.fileOf(id));
   }
 
-  /** Parse one session file; tolerant to a torn final line (crash during append). */
+  /**
+   * Parse one session file; tolerant to a torn final line (crash during append).
+   * 解析一个会话文件；能容忍残缺的最后一行（追加过程中崩溃）。
+   */
   load(id: string): { header: SessionHeader; messages: AgentMessage[] } | undefined {
     let raw: string;
     try {
@@ -54,6 +60,7 @@ export class SessionStorage {
         parsed = JSON.parse(line) as SessionRecord;
       } catch {
         continue; // skip torn/corrupt lines instead of losing the whole session
+        // 跳过残缺/损坏的行，而不是丢失整个会话
       }
       if (parsed.type === "session") header = parsed;
       else if (parsed.type === "message") messages.push(parsed.message);
@@ -62,7 +69,10 @@ export class SessionStorage {
     return { header, messages };
   }
 
-  /** Newest-first summaries of all sessions in storage. */
+  /**
+   * Newest-first summaries of all sessions in storage.
+   * 按最新在前排序的存储中所有会话的摘要。
+   */
   list(): SessionSummary[] {
     this.init();
     const summaries: SessionSummary[] = [];
@@ -76,6 +86,7 @@ export class SessionStorage {
         modifiedAt = fs.statSync(this.fileOf(id)).mtime.toISOString();
       } catch {
         // keep createdAt
+        // 保留 createdAt
       }
       summaries.push({
         id,

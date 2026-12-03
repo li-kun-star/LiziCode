@@ -19,6 +19,8 @@ export interface FindDetails {
 /**
  * find(pattern, path?) — glob search over relative file paths.
  * `**` crosses directories, `*` stays within one, `?` is a single character.
+ * find(pattern, path?) — 对相对文件路径做 glob 搜索。
+ * `**` 可跨目录，`*` 只匹配单级目录内，`?` 匹配单个字符。
  */
 export function createFindTool(projectRoot: string): AgentTool<typeof findSchema> {
   return {

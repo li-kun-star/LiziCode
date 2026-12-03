@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>TinyCode 图解版 · 与 Code Wiki 27 章一一对应</title>
+<title>LiziCode 图解版 · 与 Code Wiki 27 章一一对应</title>
 <style>
   :root { --ink:#1a2233; --bg:#f7f8fb; --card:#fff; --green:#2fae6d; --yellow:#f2b705; --red:#e5484d; --blue:#3b82f6; --purple:#8b5cf6; --muted:#5b6478; }
   * { box-sizing:border-box; margin:0; padding:0; }
@@ -37,7 +37,7 @@
 <body>
 
 <div class="hero">
-  <h1>🐹 TinyCode 图解版</h1>
+  <h1>🐹 LiziCode 图解版</h1>
   <p>给完全小白的 <b>27 章</b>图文解析 —— 与 <code>docs/wiki/</code> 的每一章<b>一一对应</b>。</p>
   <p>图大字少，每章 30 秒。想看深挖细节？每章末尾都有对应 wiki 原文。</p>
 </div>
@@ -57,7 +57,7 @@
 <section class="ch" id="ch1">
   <span class="chip">第 1 章 · 对应 wiki「项目概览」</span>
   <h3>🐹 一副“马具”，不是一匹马</h3>
-  <p class="sub">TinyCode 本身没有智能 —— 它是把大脑、手、记忆绑在一起的那副骨架。</p>
+  <p class="sub">LiziCode 本身没有智能 —— 它是把大脑、手、记忆绑在一起的那副骨架。</p>
   <div class="cards">
     <div class="card" style="background:#f5f0ff;"><span class="big">🧠</span>模型<b>大脑</b><small>别人提供（Pi / 各家 AI）</small></div>
     <div class="card" style="background:#eef4ff;"><span class="big">🛠️</span>工具<b>双手</b><small>7 件，真的能动你的文件</small></div>
@@ -80,7 +80,7 @@
     <text x="440" y="88" text-anchor="middle" font-size="19" font-family="monospace">npm run build</text>
     <text x="440" y="122" text-anchor="middle" font-size="14" fill="#5b6478">编译出 dist/</text>
     <rect x="600" y="40" width="260" height="110" rx="16" fill="#edfaf2" stroke="#2fae6d" stroke-width="3"/>
-    <text x="730" y="88" text-anchor="middle" font-size="16" font-family="monospace">TINYCODE_MODEL=mock</text>
+    <text x="730" y="88" text-anchor="middle" font-size="16" font-family="monospace">LIZICODE_MODEL=mock</text>
     <text x="730" y="116" text-anchor="middle" font-size="16" font-family="monospace">npm run dev</text>
     <text x="730" y="140" text-anchor="middle" font-size="14" fill="#2fae6d">零密钥离线启动 ✨</text>
     <line x1="282" y1="95" x2="306" y2="95" stroke="#1a2233" stroke-width="4" marker-end="url(#ar)"/>
@@ -101,7 +101,7 @@
     <rect x="240" y="92"  width="400" height="56" rx="12" fill="#fff7e6" stroke="#f2b705" stroke-width="3"/>
     <text x="440" y="127" text-anchor="middle" font-size="18" font-weight="700">🌍 环境变量</text>
     <rect x="240" y="164" width="400" height="56" rx="12" fill="#eef4ff" stroke="#3b82f6" stroke-width="3"/>
-    <text x="440" y="199" text-anchor="middle" font-size="18" font-weight="700">📄 .tinycode/config.json（可提交）</text>
+    <text x="440" y="199" text-anchor="middle" font-size="18" font-weight="700">📄 .lizicode/config.json（可提交）</text>
   </svg>
   <p class="caption">🔑 钥匙（API Key）<b>只准住环境变量</b>，配置文件里出现 <code>apiKey</code>/<code>sk-</code> 这类字段，启动时会大声警告你 —— 防止不小心把钥匙提交到 GitHub。</p>
 </section>
@@ -131,7 +131,7 @@
   <h3>👻 无头模式：干完就跑，无人监督</h3>
   <p class="sub">不进界面，一句话 → 一个答案 → 退出。适合脚本和自动化。</p>
   <div class="cards">
-    <div class="card" style="background:#eef4ff;"><span class="big">⌨️</span><code>tinycode -p "总结这个项目"</code></div>
+    <div class="card" style="background:#eef4ff;"><span class="big">⌨️</span><code>lizicode -p "总结这个项目"</code></div>
     <div class="card" style="background:#fdeeee;"><span class="big">🚫</span><b>要批准？没人按按钮</b><small>无人值守时：宁可拒绝，不可臆测</small></div>
   </div>
   <p class="caption">所以无头模式下权限弹窗自动变成<b>默认拒绝</b>。想让它放开手脚，必须显式加 <code>--permission-mode auto</code>。</p>
@@ -157,7 +157,7 @@
     <line x1="440" y1="92" x2="440" y2="110" stroke="#1a2233" stroke-width="4" marker-end="url(#ar)"/>
     <line x1="440" y1="187" x2="440" y2="205" stroke="#1a2233" stroke-width="4" marker-end="url(#ar)"/>
   </svg>
-  <p class="caption"><b>循环怎么转，全归 Pi 管；转的时候守什么规矩，归 TinyCode 管。</b>这就是它只有 6 千行的秘密。</p>
+  <p class="caption"><b>循环怎么转，全归 Pi 管；转的时候守什么规矩，归 LiziCode 管。</b>这就是它只有 6 千行的秘密。</p>
 </section>
 
 <!-- ═══ 第 7 章 -->
@@ -177,7 +177,7 @@
 
 <!-- ═══ 第 8 章 -->
 <section class="ch" id="ch8">
-  <span class="chip">第 8 章 · 对应 wiki「TinyCodeRuntime 解剖」</span>
+  <span class="chip">第 8 章 · 对应 wiki「LiziCodeRuntime 解剖」</span>
   <h3>🔌 五根线，插进转圈圈</h3>
   <p class="sub">103 行的接线板：循环还是 Pi 的循环，规矩从这五个口注入。</p>
   <svg viewBox="0 0 880 320" width="880" role="img" aria-label="五个钩子">
@@ -225,7 +225,7 @@
     <path d="M 709 124 Q 709 160 169 160 Q 169 140 169 126" fill="none" stroke="#8b5cf6" stroke-width="3" stroke-dasharray="7 5" marker-end="url(#ar)"/>
     <text x="440" y="178" text-anchor="middle" font-size="13.5" fill="#8b5cf6">没干完？带着新结果回到「想」，再走一遍</text>
   </svg>
-  <p class="caption">控制流全在 Pi 手里；TinyCode 的三个钩子守在「查票」「打包」「落盘」三个站台上。</p>
+  <p class="caption">控制流全在 Pi 手里；LiziCode 的三个钩子守在「查票」「打包」「落盘」三个站台上。</p>
 </section>
 
 <div class="part"><h2>🧰 第四部分 · 工具体系</h2></div>
@@ -409,7 +409,7 @@
   <h3>🔄 新本子、旧本子、换本子</h3>
   <p class="sub">三段式：命令行折叠成二选一 → 装配层开新或接旧 → 界面里随时换。</p>
   <div class="cards">
-    <div class="card" style="background:#eef4ff;"><span class="big">▶️</span><b>tinycode 裸启动</b><small>总是开新本子</small></div>
+    <div class="card" style="background:#eef4ff;"><span class="big">▶️</span><b>lizicode 裸启动</b><small>总是开新本子</small></div>
     <div class="card" style="background:#edfaf2;"><span class="big">↩️</span><b>--continue</b><small>只接<b>本项目</b>最近的旧本子</small></div>
     <div class="card" style="background:#fff7e6;"><span class="big">🔄</span><b>/new</b><small>界面里换新本子，旧本子永不撕</small></div>
   </div>
@@ -427,7 +427,7 @@
     <div class="card" style="background:#eef4ff;"><span class="big">📋</span><b>菜单（常驻）</b><small>只放名字 + 一句描述，各占一行</small></div>
     <div class="card" style="background:#edfaf2;"><span class="big">🍽️</span><b>上菜（按需）</b><small>AI 调 <code>load_skill</code> 才读全文</small></div>
   </div>
-  <p class="caption">文件放 <code>.tinycode/skills/名字/SKILL.md</code>。100 个技能也不撑爆脑子 —— 因为正文平时根本不进上下文。</p>
+  <p class="caption">文件放 <code>.lizicode/skills/名字/SKILL.md</code>。100 个技能也不撑爆脑子 —— 因为正文平时根本不进上下文。</p>
 </section>
 
 <!-- ═══ 第 22 章 -->
@@ -499,7 +499,7 @@
     <div class="card" style="background:#eef4ff;"><span class="big">🔑</span><b>钥匙只查环境变量</b><small>注册表自己永不存钥匙</small></div>
     <div class="card" style="background:#edfaf2;"><span class="big">🎭</span><b>Mock 注入</b><small>--mock / 测试：假 AI 上场</small></div>
   </div>
-  <p class="caption"><code>tinycode --list-models</code> 看全部可选；没配钥匙时友好提示而不是崩溃。</p>
+  <p class="caption"><code>lizicode --list-models</code> 看全部可选；没配钥匙时友好提示而不是崩溃。</p>
 </section>
 
 <div class="part"><h2>🧪 第十部分 · 测试工程</h2></div>
@@ -534,6 +534,6 @@
   <p class="caption">PTY 测试 = 启动真正的 CLI 进程、真的按键、真的看退出码 —— 用户会遇到的事，CI 里先遇一遍。</p>
 </section>
 
-<p class="foot">🐹 TinyCode · 本页是 <a href="https://github.com/helsome/tinycode"><code>docs/wiki/</code></a> 27 章的小白图解版 · 深入细节请读对应 wiki 原文</p>
+<p class="foot">🐹 LiziCode · 本页是 <a href="https://github.com/li-kun-star/LiziCode"><code>docs/wiki/</code></a> 27 章的小白图解版 · 深入细节请读对应 wiki 原文</p>
 </body>
 </html>

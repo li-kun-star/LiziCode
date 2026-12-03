@@ -2,14 +2,14 @@
 
 ## 命令形态与参数解析
 
-一次性模式的调用形式是 `tinycode -p "<prompt>"`。解析器在遇到 `-p` 或 `--print` 时，会把该选项的值以及其后所有剩余参数用空格拼接成完整的提示词——这意味着即使你忘了给提示词加引号，单词之间也不会丢失：
+一次性模式的调用形式是 `lizicode -p "<prompt>"`。解析器在遇到 `-p` 或 `--print` 时，会把该选项的值以及其后所有剩余参数用空格拼接成完整的提示词——这意味着即使你忘了给提示词加引号，单词之间也不会丢失：
 
 ```bash
-tinycode -p "explain this project"   # 标准写法
-tinycode -p explain this project     # 宽松写法：三个词被 join 成一句
+lizicode -p "explain this project"   # 标准写法
+lizicode -p explain this project     # 宽松写法：三个词被 join 成一句
 ```
 
-与之配套的是一条防呆规则：如果你直接输入了位置参数（比如 `tinycode hello world`）却没用 `-p`，程序不会猜测你的意图，而是报错并提示使用一次性模式的正确姿势。这个设计避免了"把普通文本误当成命令"的歧义。
+与之配套的是一条防呆规则：如果你直接输入了位置参数（比如 `lizicode hello world`）却没用 `-p`，程序不会猜测你的意图，而是报错并提示使用一次性模式的正确姿势。这个设计避免了"把普通文本误当成命令"的歧义。
 
 Sources: [args.ts](src/cli/args.ts#L72-L91)
 
@@ -19,7 +19,7 @@ Sources: [args.ts](src/cli/args.ts#L72-L91)
 
 ```mermaid
 flowchart TD
-    A["tinycode -p 'prompt'"] --> B["parseArgs 解析出 prompt"]
+    A["lizicode -p 'prompt'"] --> B["parseArgs 解析出 prompt"]
     B --> C{"prompt 存在？"}
     C -- 否 --> D["进入交互式 TUI"]
     C -- 是 --> E["runPrintMode"]
@@ -79,7 +79,7 @@ Sources: [runtime.ts](src/agent/runtime.ts#L44-L53)
 
 默认拒绝并不意味着无头模式只能做只读操作，仓库保留了两条需要你**主动选择**的通道：
 
-**其一，显式启用自动批准。** 通过 `--permission-mode auto` 标志或 `TINYCODE_PERMISSION_MODE=auto` 环境变量，ASK 类操作会被自动放行，写文件、装依赖等自动化场景得以运转。但有一条底线无法突破：静态规则中的硬拒绝（如 `rm -rf /` 这类灾难性命令）在任何模式、任何回调、任何记忆模式之前就已生效，`auto` 对它无能为力。
+**其一，显式启用自动批准。** 通过 `--permission-mode auto` 标志或 `LIZICODE_PERMISSION_MODE=auto` 环境变量，ASK 类操作会被自动放行，写文件、装依赖等自动化场景得以运转。但有一条底线无法突破：静态规则中的硬拒绝（如 `rm -rf /` 这类灾难性命令）在任何模式、任何回调、任何记忆模式之前就已生效，`auto` 对它无能为力。
 
 **其二，显式恢复历史会话。** 一次性模式默认**不持久化**任何会话——运行结束即消失。只有当你传入 `--continue`（接最近一次会话）或 `--session <id>`（接指定会话）时才会落盘。引导代码只在有会话选项时才创建 `SessionManager`，否则该字段保持未定义，消息记录订阅自然不会建立。
 
@@ -97,7 +97,7 @@ Sources: [commands.ts](src/cli/commands.ts#L23-L31), [permission-hardening.test.
 | auto 模式下编辑文件 | 正常写入，证明显式选择有效 |
 | auto 模式下执行灾难性命令 | 仍被拒绝，理由含 `catastrophic` |
 
-端到端层面另有一条冒烟测试直接以子进程方式运行 `tinycode -p "describe this project"` 并断言 mock 模型的标志性输出出现，验证从 argv 到 stdout 的全链路。
+端到端层面另有一条冒烟测试直接以子进程方式运行 `lizicode -p "describe this project"` 并断言 mock 模型的标志性输出出现，验证从 argv 到 stdout 的全链路。
 
 Sources: [permission-hardening.test.ts](tests/permission-hardening.test.ts#L10-L33), [permission-hardening.test.ts](tests/permission-hardening.test.ts#L84-L126), [cli.test.ts](tests/cli.test.ts#L163-L166)
 
@@ -107,7 +107,7 @@ Sources: [permission-hardening.test.ts](tests/permission-hardening.test.ts#L10-L
 |------|------|---------|
 | 输出 `(no response)` | 模型只调用了工具，没有产生文本回答 | 属正常兜底行为，换更明确的提示词 |
 | 工具结果提示 `no permission prompt available` | 无头模式下 ASK 类操作默认拒绝 | 加 `--permission-mode auto`（确认风险后） |
-| 报错 `Use -p "<prompt>" for one-shot runs` | 提示词没跟在 `-p` 后面 | 用 `tinycode -p "你的任务"` |
+| 报错 `Use -p "<prompt>" for one-shot runs` | 提示词没跟在 `-p` 后面 | 用 `lizicode -p "你的任务"` |
 | 会话没有被保存 | 一次性模式默认不持久化 | 需要 `--continue` 或 `--session <id>` |
 | `auto` 也无法执行某命令 | 触发了硬拒绝规则 | 这是设计使然，任何模式都不可绕过 |
 

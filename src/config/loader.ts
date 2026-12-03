@@ -1,23 +1,26 @@
 import { readFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { configSchema, type TinyCodeConfig } from "./schema.js";
+import { configSchema, type LiziCodeConfig } from "./schema.js";
 
 /**
- * User-level data home. Tests redirect it with TINYCODE_HOME so nothing is
+ * User-level data home. Tests redirect it with LIZICODE_HOME so nothing is
  * ever written outside the project directory during development or CI.
+ * 用户级数据目录。测试用 LIZICODE_HOME 重定向它，
+ * 确保开发或 CI 期间不会向项目目录之外写入任何内容。
  */
 export function dataHome(): string {
-  return process.env.TINYCODE_HOME || path.join(os.homedir(), ".tinycode");
+  return process.env.LIZICODE_HOME || path.join(os.homedir(), ".lizicode");
 }
 
 export function sessionsDir(): string {
   return path.join(dataHome(), "sessions");
 }
 
-/** Project-level TinyCode dir (memory, skills, config live here). */
-export function projectTinyDir(projectRoot: string): string {
-  return path.join(projectRoot, ".tinycode");
+/** Project-level LiziCode dir (memory, skills, config live here). */
+/** 项目级 LiziCode 目录（memory、skills、配置都存放在这里）。 */
+export function projectLiziDir(projectRoot: string): string {
+  return path.join(projectRoot, ".lizicode");
 }
 
 function parseModelRef(ref: string): { provider?: string; model?: string } {
@@ -33,6 +36,9 @@ function parseModelRef(ref: string): { provider?: string; model?: string } {
  * Defense against the classic accident: pasting an API key into config.json
  * (which is safe to commit) and pushing it. Unknown to the schema by design —
  * keys come from environment variables — so any secret-looking field is a mistake.
+ * 防范经典事故：把 API key 粘贴进 config.json（该文件本可安全提交）并推送出去。
+ * schema 在设计上不识别这些字段——key 只来自环境变量——
+ * 因此任何看起来像密钥的字段都是错误。
  */
 const SECRET_FIELD_RE = /^(.*(?:api[_-]?key|apikey|secret|token|password|credential).*|sk-.*)$/i;
 
@@ -53,21 +59,24 @@ function findSecretLikeFields(value: unknown, prefix = ""): string[] {
 }
 
 export interface LoadedConfig {
-  config: TinyCodeConfig;
+  config: LiziCodeConfig;
   /** Non-fatal problems: unreadable file, schema violations of unknown shape. */
+  /** 非致命问题：文件不可读、未知结构的 schema 校验失败等。 */
   warnings: string[];
 }
 
 /**
- * Load `.tinycode/config.json` from the project root and apply environment
+ * Load `.lizicode/config.json` from the project root and apply environment
  * overrides. Environment wins over file; CLI flags win over both (applied by
  * the caller on the returned object).
+ * 从项目根目录加载 `.lizicode/config.json` 并应用环境变量覆盖。
+ * 环境变量优先于文件；CLI 参数优先于两者（由调用方应用在返回对象上）。
  */
 export function loadConfig(projectRoot: string): LoadedConfig {
   const warnings: string[] = [];
-  let config: TinyCodeConfig = {};
+  let config: LiziCodeConfig = {};
 
-  const file = path.join(projectRoot, ".tinycode", "config.json");
+  const file = path.join(projectRoot, ".lizicode", "config.json");
   try {
     const raw = readFileSync(file, "utf8");
     const json: unknown = JSON.parse(raw);
@@ -94,12 +103,13 @@ export function loadConfig(projectRoot: string): LoadedConfig {
   }
 
   // Environment overrides.
-  const envModel = process.env.TINYCODE_MODEL;
+  // 环境变量覆盖。
+  const envModel = process.env.LIZICODE_MODEL;
   if (envModel && envModel !== "mock") {
     const ref = parseModelRef(envModel);
     config = { ...config, provider: ref.provider ?? config.provider, model: ref.model ?? config.model };
   }
-  const permMode = process.env.TINYCODE_PERMISSION_MODE;
+  const permMode = process.env.LIZICODE_PERMISSION_MODE;
   if (permMode === "ask" || permMode === "auto") {
     config = { ...config, permissionMode: permMode };
   }

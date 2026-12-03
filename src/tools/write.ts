@@ -20,6 +20,7 @@ export interface WriteDetails {
 
 /**
  * write(path, content) — create or overwrite, creating parent directories.
+ * write(path, content) — 创建或覆盖文件，会自动创建父目录。
  */
 export function createWriteTool(projectRoot: string): AgentTool<typeof writeSchema> {
   return {

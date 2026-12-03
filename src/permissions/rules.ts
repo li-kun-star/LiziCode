@@ -4,6 +4,7 @@ import { classifyCommand } from "./classifier.js";
 
 /**
  * Static decision rules evaluated BEFORE any user interaction.
+ * 在任何用户交互之前求值的静态决策规则。
  */
 
 export type PermissionAction = "allow" | "ask" | "deny";
@@ -22,6 +23,7 @@ export interface RuleVerdict {
 /**
  * Resolve a tool input path against the project root.
  * Returns an absolute path plus whether it stays inside the project.
+ * 将工具输入路径解析到项目根目录下。返回绝对路径以及它是否位于项目内部。
  */
 export function resolveToolPath(
   projectRoot: string,
@@ -45,6 +47,8 @@ const READ_ONLY_TOOLS = new Set(["read", "grep", "find", "ls"]);
  * Hard DENY for catastrophic shell commands. These are refused outright —
  * auto mode, remembered patterns, and user approval never override them.
  * Deliberately tiny: only commands whose damage is unrecoverable.
+ * 对灾难性 shell 命令的硬性 DENY。这些命令会被直接拒绝——auto 模式、
+ * 记住的模式和用户批准都无法覆盖它们。刻意保持极小：只包含损害不可恢复的命令。
  */
 const HARD_DENY_BASH: Array<{ label: string; test: RegExp }> = [
   { label: "recursive force-delete of filesystem root", test: /\brm\s+[^\n]*\s\/\*?\s*(?:&&|$|;)/ },
@@ -106,5 +110,6 @@ export function evaluateRules({
   }
 
   // Tools registered later (MCP, sub-agents, skills) default to asking.
+  // 之后注册的工具（MCP、子代理、技能）默认需要询问。
   return { action: "ask", reason: `unclassified tool "${toolName}"` };
 }

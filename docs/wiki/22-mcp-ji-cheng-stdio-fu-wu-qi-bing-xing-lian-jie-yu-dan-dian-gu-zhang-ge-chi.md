@@ -1,4 +1,4 @@
-TinyCode 的 MCP（Model Context Protocol）子系统解决一个经典的工程矛盾：外部工具服务器是**不可信的独立进程**，而编码智能体的启动路径必须**永远可达**。本文剖析 `src/mcp/` 下三个模块如何通过有界等待、故障状态化与适配器注入，实现多台 stdio 服务器的并行连接，并确保任何一台服务器的故障都不会演变为整个 Harness 的单点故障。
+LiziCode 的 MCP（Model Context Protocol）子系统解决一个经典的工程矛盾：外部工具服务器是**不可信的独立进程**，而编码智能体的启动路径必须**永远可达**。本文剖析 `src/mcp/` 下三个模块如何通过有界等待、故障状态化与适配器注入，实现多台 stdio 服务器的并行连接，并确保任何一台服务器的故障都不会演变为整个 Harness 的单点故障。
 
 ## 三层结构与数据流向
 
@@ -61,7 +61,7 @@ Sources: [schema.ts](src/config/schema.ts#L4-L14), [schema.ts](src/config/schema
 
 ## McpClient：把异常降级为状态的连接生命周期
 
-`McpClient` 的类注释开宗明义："All failures are captured as state (`status`/`error`) so one broken server never takes TinyCode down"。这是整个隔离模型的基石——客户端对外暴露的不是一个会抛异常的方法集合，而是一台五态状态机：`idle → connecting → connected | error`，终态为 `closed`。
+`McpClient` 的类注释开宗明义："All failures are captured as state (`status`/`error`) so one broken server never takes LiziCode down"。这是整个隔离模型的基石——客户端对外暴露的不是一个会抛异常的方法集合，而是一台五态状态机：`idle → connecting → connected | error`，终态为 `closed`。
 
 ```mermaid
 stateDiagram-v2
@@ -127,7 +127,7 @@ Sources: [adapter.ts](src/mcp/adapter.ts#L12-L26), [adapter.ts](src/mcp/adapter.
 
 ## 运行时可观测性：statuses 快照与 /mcp 命令
 
-隔离策略要求配套的可观测面，否则用户无法知道哪台服务器静默失败了。`McpManager.statuses()` 输出包含名称、状态、工具数与错误的快照数组，TUI 的 `/mcp` 斜杠命令将其渲染为逐行图标：`✓` 连接正常、`✗` 出错（附错误后缀）、`…` 其余中间态。未配置任何 MCP 服务器时，命令返回引导信息指向 `.tinycode/config.json → mcpServers`。这套状态查询是只读快照，不触发任何网络或子进程操作。
+隔离策略要求配套的可观测面，否则用户无法知道哪台服务器静默失败了。`McpManager.statuses()` 输出包含名称、状态、工具数与错误的快照数组，TUI 的 `/mcp` 斜杠命令将其渲染为逐行图标：`✓` 连接正常、`✗` 出错（附错误后缀）、`…` 其余中间态。未配置任何 MCP 服务器时，命令返回引导信息指向 `.lizicode/config.json → mcpServers`。这套状态查询是只读快照，不触发任何网络或子进程操作。
 
 Sources: [manager.ts](src/mcp/manager.ts#L43-L51), [slash.ts](src/tui/slash.ts#L118-L126)
 
@@ -139,7 +139,7 @@ Sources: [server.mjs](fixtures/mock-mcp/server.mjs#L9-L22), [mcp.test.ts](tests/
 
 ## 小结
 
-TinyCode 的 MCP 集成展示了一种值得复用的边界处理范式：**在最靠近故障点的层级把异常转化为状态，让上层的并发原语天然免疫单点失败**。`McpClient` 的自我消化、`startAll` 的结构性不失败、适配器的连通过滤三者叠加，构成了从握手、枚举到调用的全周期隔离。退出路径同样对称——并行关闭、尽力清理。理解这条链路之后，下一步可以考察这些工具在真实执行流水线中的权限裁决与结果截断行为：
+LiziCode 的 MCP 集成展示了一种值得复用的边界处理范式：**在最靠近故障点的层级把异常转化为状态，让上层的并发原语天然免疫单点失败**。`McpClient` 的自我消化、`startAll` 的结构性不失败、适配器的连通过滤三者叠加，构成了从握手、枚举到调用的全周期隔离。退出路径同样对称——并行关闭、尽力清理。理解这条链路之后，下一步可以考察这些工具在真实执行流水线中的权限裁决与结果截断行为：
 
 - [代理循环与工具执行流水线：从流式响应到结果落盘](9-dai-li-xun-huan-yu-gong-ju-zhi-xing-liu-shui-xian-cong-liu-shi-xiang-ying-dao-jie-guo-luo-pan)
 - [Harness 装配流程：bootstrap 如何串联全部子系统](7-harness-zhuang-pei-liu-cheng-bootstrap-ru-he-chuan-lian-quan-bu-zi-xi-tong)

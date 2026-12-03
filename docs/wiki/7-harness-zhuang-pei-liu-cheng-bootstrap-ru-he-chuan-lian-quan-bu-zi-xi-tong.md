@@ -1,19 +1,19 @@
-TinyCode 的所有能力——七大内置工具、权限闸门、上下文压缩、会话持久化、技能、MCP、子代理——都散落在各自的模块里，而 `src/bootstrap.ts` 是唯一一个把它们拼装成完整产品的地方。这个文件只有 243 行，却同时服务于交互式 TUI、无头 `-p` 模式乃至 `--list-models` 这样的轻量查询。本页拆解 `bootstrapHarness()` 的装配顺序、依赖注入逻辑，以及 CLI 层如何消费同一个 `Harness` 对象。各子系统的内部行为（如权限裁决细节、MCP 连接协议）属于后续专页，这里只关注"谁在什么时机把谁交给谁"。
+LiziCode 的所有能力——七大内置工具、权限闸门、上下文压缩、会话持久化、技能、MCP、子代理——都散落在各自的模块里，而 `src/bootstrap.ts` 是唯一一个把它们拼装成完整产品的地方。这个文件只有 243 行，却同时服务于交互式 TUI、无头 `-p` 模式乃至 `--list-models` 这样的轻量查询。本页拆解 `bootstrapHarness()` 的装配顺序、依赖注入逻辑，以及 CLI 层如何消费同一个 `Harness` 对象。各子系统的内部行为（如权限裁决细节、MCP 连接协议）属于后续专页，这里只关注"谁在什么时机把谁交给谁"。
 
 Sources: [bootstrap.ts](src/bootstrap.ts#L36-L48), [ARCHITECTURE.md](ARCHITECTURE.md#L1-L27)
 
 ## 组合根的定位：策略装配，而非控制流
 
-理解 bootstrap 的关键前提是：Pi 运行时已经提供了代理循环本身——流式响应、工具调用解析、终止判定都不由 TinyCode 实现。bootstrap 做的事情是把**策略**注入这个循环：每一次工具调用前先过权限闸门，每一次工具结果返回后做截断，每一轮请求前检查 token 预算，每一条定稿消息落盘会话文件。这些策略以钩子形式在 `TinyCodeRuntime` 构造时挂接，而 `TinyCodeRuntime` 本身也是 bootstrap 装配流水线的最后一站。
+理解 bootstrap 的关键前提是：Pi 运行时已经提供了代理循环本身——流式响应、工具调用解析、终止判定都不由 LiziCode 实现。bootstrap 做的事情是把**策略**注入这个循环：每一次工具调用前先过权限闸门，每一次工具结果返回后做截断，每一轮请求前检查 token 预算，每一条定稿消息落盘会话文件。这些策略以钩子形式在 `LiziCodeRuntime` 构造时挂接，而 `LiziCodeRuntime` 本身也是 bootstrap 装配流水线的最后一站。
 
 换言之，`bootstrapHarness` 是典型的**组合根**：它不包含业务逻辑，只负责按正确顺序构造对象并传递引用，使得 TUI 和无头模式可以共享完全相同的产品形态。
 
 ```mermaid
 graph TD
     subgraph CLI 入口层
-        A["tinycode（TUI）"] --> C
-        B["tinycode -p（无头）"] --> C
-        D["tinycode --list-models"] --> C
+        A["lizicode（TUI）"] --> C
+        B["lizicode -p（无头）"] --> C
+        D["lizicode --list-models"] --> C
     end
     C["buildHarnessFromCli<br/>loadConfig + 参数合并"] --> E["bootstrapHarness()"]
     E --> F["ModelRegistry → model"]
@@ -23,7 +23,7 @@ graph TD
     E --> J["ToolRegistry<br/>7 内置 + load_skill + 子代理 + MCP"]
     E --> K["SubAgentManager?"]
     E --> L["McpManager?"]
-    F & G & H & I & J --> M["TinyCodeRuntime"]
+    F & G & H & I & J --> M["LiziCodeRuntime"]
     M --> N["Harness 对象"]
     N --> O["TuiApp"]
     N --> P["runtime.prompt()"]
@@ -42,7 +42,7 @@ bootstrap 的公共接口非常窄：一个选项对象进，一个 `Harness` �
 | 字段 | 类型 | 作用 |
 |---|---|---|
 | `projectRoot` | `string` | 工作区根目录，工具路径守卫与技能发现都以它为界 |
-| `config` | `TinyCodeConfig` | 已加载的配置文件内容 |
+| `config` | `LiziCodeConfig` | 已加载的配置文件内容 |
 | `modelRef?` | `ModelRef` | CLI `--model` 标志解析出的模型引用，优先于配置文件 |
 | `mock?` | `boolean` | 强制启用脚本化 Mock 模型 |
 | `session?` | `{mode:"new"} \| {mode:"attach"; id}` | 会话意图：新建或挂载既有会话 |
@@ -75,11 +75,11 @@ Sources: [bootstrap.ts](src/bootstrap.ts#L41-L64)
 | 5 | `SessionManager`（可选） | sessionsDir、session 选项 | [bootstrap.ts#L104-L113](src/bootstrap.ts#L104-L113) |
 | 6 | `ToolRegistry`：7 内置 + `load_skill` | projectRoot、skills | [bootstrap.ts#L115-L128](src/bootstrap.ts#L115-L128) |
 | 7 | 子代理工具 + MCP 工具并入同一注册表 | model、streamFn、mcpServers | [bootstrap.ts#L130-L153](src/bootstrap.ts#L130-L153) |
-| 8 | 系统提示词 → `TinyCodeRuntime` → 恢复转录 | 前七步全部产物 | [bootstrap.ts#L155-L184](src/bootstrap.ts#L155-L184) |
+| 8 | 系统提示词 → `LiziCodeRuntime` → 恢复转录 | 前七步全部产物 | [bootstrap.ts#L155-L184](src/bootstrap.ts#L155-L184) |
 
 ### 模型先行：一切默认值的地基
 
-第一步创建 `ModelRegistry` 时就把输出上限设为 `config.maxOutputTokens ?? 16384`——注释解释这是为了避开预付费账户在完整 32k 上限下的余额预检失败（OpenRouter 402）。Mock 判定在此处完成：显式传入的 `options.mock` 或环境变量 `TINYCODE_MODEL=mock` 都会触发 `enableMock()`。模型引用则遵循"CLI 标志 > 配置文件"的优先级链，最终通过 `models.resolve()` 得到可用的 `Model` 实例。
+第一步创建 `ModelRegistry` 时就把输出上限设为 `config.maxOutputTokens ?? 16384`——注释解释这是为了避开预付费账户在完整 32k 上限下的余额预检失败（OpenRouter 402）。Mock 判定在此处完成：显式传入的 `options.mock` 或环境变量 `LIZICODE_MODEL=mock` 都会触发 `enableMock()`。模型引用则遵循"CLI 标志 > 配置文件"的优先级链，最终通过 `models.resolve()` 得到可用的 `Model` 实例。
 
 这一步必须最先完成，因为第 3 步和第 7 步都要消费它的产物。
 
@@ -87,7 +87,7 @@ Sources: [bootstrap.ts](src/bootstrap.ts#L66-L81)
 
 ### 上下文策略反向读取模型元数据
 
-第三步最能体现装配顺序的约束：`compactAboveTokens` 的默认值不是常量，而是 `Math.floor(model.contextWindow * 0.8)`——压缩阈值随所选模型的上下文窗口动态伸缩，仅在拿不到窗口大小时才回退到 100k。这意味着 `ContextManager` 必须在模型解析之后构造。工件归档目录也在这里确定：`sessionsDir()` 下的 `artifacts/`，而该函数尊重 `TINYCODE_HOME` 环境变量重定向，测试因此能做到零污染。
+第三步最能体现装配顺序的约束：`compactAboveTokens` 的默认值不是常量，而是 `Math.floor(model.contextWindow * 0.8)`——压缩阈值随所选模型的上下文窗口动态伸缩，仅在拿不到窗口大小时才回退到 100k。这意味着 `ContextManager` 必须在模型解析之后构造。工件归档目录也在这里确定：`sessionsDir()` 下的 `artifacts/`，而该函数尊重 `LIZICODE_HOME` 环境变量重定向，测试因此能做到零污染。
 
 Sources: [bootstrap.ts](src/bootstrap.ts#L89-L98), [loader.ts](src/config/loader.ts#L10-L16)
 
@@ -123,7 +123,7 @@ Sources: [bootstrap.ts](src/bootstrap.ts#L115-L153), [adapter.ts](src/mcp/adapte
 运行时构造前的最后一块拼图是系统提示词，它由三个独立来源合成：
 
 1. **平台指纹**：操作系统、架构、Node 版本，一行内联；
-2. **项目记忆**：`readProjectMemory()` 依次尝试读取 `TINY.md`、`AGENTS.md`、`CLAUDE.md`，存在即以 `### 文件名` 为标题拼接——TINY.md 是标准，后两者是对既有工具生态的兼容性兜底；
+2. **项目记忆**：`readProjectMemory()` 依次尝试读取 `LIZI.md`、`AGENTS.md`、`CLAUDE.md`，存在即以 `### 文件名` 为标题拼接——LIZI.md 是标准，后两者是对既有工具生态的兼容性兜底；
 3. **技能摘要**：`skills.summary()` 只输出 name/description 行，全文留给 `load_skill` 按需加载。
 
 配套的还有默认摘要器 `makeDefaultSummarizer`：自动压缩触发时会用它对旧转录发起一次独立的 LLM 调用（专用系统提示词要求产出密集交接笔记），失败时返回 `(summary failed: ...)` 字符串而不是抛异常——压缩失败不应杀死对话。
@@ -132,7 +132,7 @@ Sources: [bootstrap.ts](src/bootstrap.ts#L155-L162), [bootstrap.ts](src/bootstra
 
 ## 最终合体：五个钩子在 RuntimeOptions 处汇流
 
-第 8 步把前面所有产物打包进 `RuntimeOptions` 传给 `TinyCodeRuntime`，后者在构造 Pi `Agent` 时完成五路策略挂接：
+第 8 步把前面所有产物打包进 `RuntimeOptions` 传给 `LiziCodeRuntime`，后者在构造 Pi `Agent` 时完成五路策略挂接：
 
 | Agent 构造参数 | 注入的策略 | 来源子系统 |
 |---|---|---|
@@ -176,7 +176,7 @@ bootstrap 装配的本质是一条**依赖驱动的八步流水线**：模型解
 
 建议继续深入的方向：
 
-- 五个钩子的运行期行为详见 [TinyCodeRuntime 解剖：五个策略钩子接入 Pi 代理循环](8-tinycoderuntime-jie-pou-wu-ge-ce-lue-gou-zi-jie-ru-pi-dai-li-xun-huan)
+- 五个钩子的运行期行为详见 [LiziCodeRuntime 解剖：五个策略钩子接入 Pi 代理循环](8-lizicoderuntime-jie-pou-wu-ge-ce-lue-gou-zi-jie-ru-pi-dai-li-xun-huan)
 - 统一注册表的命名空间规则展开见 [统一工具注册表：内置、MCP 与子代理工具的命名空间合并](11-tong-gong-ju-zhu-ce-biao-nei-zhi-mcp-yu-zi-dai-li-gong-ju-de-ming-ming-kong-jian-he-bing)
 - 模型解析与 Mock 注入的前置知识见 [模型注册表：多提供商选择链与 Mock 模型注入](25-mo-xing-zhu-ce-biao-duo-ti-gong-shang-xuan-ze-lian-yu-mock-mo-xing-zhu-ru)
-- 分层职责的全局图景回顾 [分层架构地图：Pi 运行时与 TinyCode 自研层的职责边界](6-fen-ceng-jia-gou-di-tu-pi-yun-xing-shi-yu-tinycode-zi-yan-ceng-de-zhi-ze-bian-jie)
+- 分层职责的全局图景回顾 [分层架构地图：Pi 运行时与 LiziCode 自研层的职责边界](6-fen-ceng-jia-gou-di-tu-pi-yun-xing-shi-yu-lizicode-zi-yan-ceng-de-zhi-ze-bian-jie)

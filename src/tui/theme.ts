@@ -2,6 +2,9 @@
  * ANSI styling helpers — deliberately dependency-free so the whole visual
  * layer stays readable. Every color helper returns identity when the output
  * is not a terminal (NO_COLOR or piped).
+ *
+ * ANSI 样式辅助函数——刻意不引入任何依赖，让整个视觉层保持易读。
+ * 当输出不是终端时（NO_COLOR 或被管道重定向），每个颜色函数都原样返回文本。
  */
 
 const enabled = process.stdout.isTTY && !process.env.NO_COLOR;

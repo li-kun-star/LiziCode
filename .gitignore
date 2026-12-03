@@ -9,7 +9,11 @@ dist/
 .env.*
 *.pem
 *.key
-.tinycode/*.local.json
+.lizicode/*.local.json
 
 # zread working state (in-repo copy lives in docs/wiki)
 .zread/
+
+# local-only notes, not part of the published project
+resume.md
+REBUILD-SPEC.md

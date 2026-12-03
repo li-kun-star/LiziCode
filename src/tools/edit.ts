@@ -29,6 +29,13 @@ export interface EditDetails {
  * - multiple matches fail unless replaceAll is set, so the model never
  *   silently rewrites an unintended occurrence;
  * - a unified-diff preview of the change is returned for verification.
+ * edit(path, oldText, newText, replaceAll?) — 精确匹配文本替换。
+ *
+ * 安全规则：
+ * - oldText 必须逐字存在（不做模糊匹配）；
+ * - 出现多处匹配时除非设置 replaceAll，否则失败，避免模型
+ *   悄悄改掉非预期的位置；
+ * - 返回本次改动的 unified diff 预览，便于核对。
  */
 export function createEditTool(projectRoot: string): AgentTool<typeof editSchema> {
   return {

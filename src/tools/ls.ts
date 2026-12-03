@@ -25,6 +25,7 @@ function humanSize(bytes: number): string {
 
 /**
  * ls(path?, all?) — compact directory listing, dirs first, sizes included.
+ * ls(path?, all?) — 紧凑的目录列表，目录排在前面，并显示大小。
  */
 export function createLsTool(projectRoot: string): AgentTool<typeof lsSchema> {
   return {

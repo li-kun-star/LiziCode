@@ -1,4 +1,4 @@
-TinyCode 向模型暴露的核心能力是七个内置工具：`read`、`write`、`edit`、`bash`、`grep`、`find`、`ls`。本页逐一剖析每个工具的**行为契约**——即参数 schema、输入校验、输出格式、截断语义与错误消息风格之间的隐式约定。这些契约的设计目标高度一致：让模型在无人干预的情况下也能自我纠错（可行动的错误提示）、自我续读（显式的分页提示），并且永远不会拿到无界的输出。路径安全守卫的完整机制在[工作区路径守卫](12-gong-zuo-qu-lu-jing-shou-wei-fu-hao-lian-jie-gan-zhi-de-shuang-ce-realpath-xiao-yan)中单独展开，工具如何与其他来源的工具合并在[统一工具注册表](11-tong-gong-ju-zhu-ce-biao-nei-zhi-mcp-yu-zi-dai-li-gong-ju-de-ming-ming-kong-jian-he-bing)中讨论。
+LiziCode 向模型暴露的核心能力是七个内置工具：`read`、`write`、`edit`、`bash`、`grep`、`find`、`ls`。本页逐一剖析每个工具的**行为契约**——即参数 schema、输入校验、输出格式、截断语义与错误消息风格之间的隐式约定。这些契约的设计目标高度一致：让模型在无人干预的情况下也能自我纠错（可行动的错误提示）、自我续读（显式的分页提示），并且永远不会拿到无界的输出。路径安全守卫的完整机制在[工作区路径守卫](12-gong-zuo-qu-lu-jing-shou-wei-fu-hao-lian-jie-gan-zhi-de-shuang-ce-realpath-xiao-yan)中单独展开，工具如何与其他来源的工具合并在[统一工具注册表](11-tong-gong-ju-zhu-ce-biao-nei-zhi-mcp-yu-zi-dai-li-gong-ju-de-ming-ming-kong-jian-he-bing)中讨论。
 
 Sources: [index.ts](src/tools/index.ts#L1-L9), [read.ts](src/tools/read.ts#L26-L34)
 

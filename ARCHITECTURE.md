@@ -1,13 +1,13 @@
-# TinyCode Architecture
+# LiziCode Architecture
 
-This document explains how TinyCode works: the modules, the data flow, and — most
-importantly — **which capabilities come from Pi and which TinyCode implements itself**.
+This document explains how LiziCode works: the modules, the data flow, and — most
+importantly — **which capabilities come from Pi and which LiziCode implements itself**.
 
 ```
-                 TinyCode TUI  (src/tui)
+                 LiziCode TUI  (src/tui)
                       │
                       ▼
-              TinyCode Runtime  (src/agent/runtime.ts)
+              LiziCode Runtime  (src/agent/runtime.ts)
         ┌─────────────┼──────────────┐
         ▼             ▼              ▼
      Context      Permission     Session
@@ -35,7 +35,7 @@ importantly — **which capabilities come from Pi and which TinyCode implements 
 It owns the transcript (`state.messages`), executes tools, emits lifecycle events, and
 supports `abort()` via `AbortController`.
 
-**TinyCode provides:** `TinyCodeRuntime` (`src/agent/runtime.ts`, ~100 lines) which wires
+**LiziCode provides:** `LiziCodeRuntime` (`src/agent/runtime.ts`, ~100 lines) which wires
 the `Agent` to harness policies through four integration points:
 
 | Hook | Policy installed |
@@ -57,7 +57,7 @@ validate arguments against the tool's TypeBox schema → run our hooks → execu
 is aborted. A `length` stop reason (token cutoff) fails pending tool calls instead of
 executing truncated arguments.
 
-What TinyCode adds to the loop is policy, not control flow: nothing in TinyCode re-derives
+What LiziCode adds to the loop is policy, not control flow: nothing in LiziCode re-derives
 "when to stop" or "how to parse tool calls".
 
 ## 3. Tool registry
@@ -155,7 +155,7 @@ the same interrupt logic so ISIG terminals behave identically.
 
 ## 7. Session
 
-Every interactive launch owns a session from message one: plain `tinycode` maps to
+Every interactive launch owns a session from message one: plain `lizicode` maps to
 `{mode:"new"}`, `--continue` attaches the newest session whose stored cwd matches (never
 another project's; falls back to a new session with a note when none matches), `--session <id>`
 attaches exactly that id. `/new` rotates the id and clears the live transcript — Pi's
@@ -174,11 +174,11 @@ Writes are synchronous appends — files are never truncated after creation (the
 prompt adds the title by rewriting the not-yet-valuable header line only). `attach()` is
 strictly read-only: it restores the transcript into the live `Agent` and keeps appending to
 the same file, so a crash during resume cannot destroy history. A torn final line (crash
-mid-append) is skipped on load. Tests redirect storage via `TINYCODE_HOME`.
+mid-append) is skipped on load. Tests redirect storage via `LIZICODE_HOME`.
 
 ## 8. Skills
 
-A skill is `.tinycode/skills/<name>/SKILL.md` (plus a user-level mirror in `~/.tinycode/skills`):
+A skill is `.lizicode/skills/<name>/SKILL.md` (plus a user-level mirror in `~/.lizicode/skills`):
 
 ```markdown
 ---
@@ -237,8 +237,8 @@ leave timer-driven updates invisible.
 ## 12. Model configuration
 
 `ModelRegistry` wraps pi-ai's `builtinModels()` (every supported provider, auth resolved
-from environment variables). Selection order: CLI `--model provider/id` > `TINYCODE_MODEL` >
-`.tinycode/config.json` > first auth-configured provider. `TINYCODE_MODEL=mock` registers
+from environment variables). Selection order: CLI `--model provider/id` > `LIZICODE_MODEL` >
+`.lizicode/config.json` > first auth-configured provider. `LIZICODE_MODEL=mock` registers
 pi's scripted `fauxProvider` so the entire loop — including tests and `-p` smoke runs —
 works with zero network. Missing credentials produce actionable guidance, not crashes.
 
@@ -251,12 +251,12 @@ works with zero network. Missing credentials produce actionable guidance, not cr
 | Agent loop, tool dispatch, streaming events, abort | Pi agent-core |
 | Provider catalog, env-var auth, request streaming, schema validation | Pi ai |
 | Terminal renderer, editor, scroll view, overlays, select lists | Pi tui |
-| All 7 coding tools, registry | TinyCode |
-| Permission classifier/rules/gate/dialog | TinyCode |
-| JSONL sessions, resume, titles | TinyCode |
-| Truncation, budgeting, compaction | TinyCode |
-| System prompt, TINY.md memory | TinyCode |
-| Skill discovery/loading, progressive disclosure | TinyCode |
-| MCP client lifecycle + adapter | TinyCode (on official MCP SDK) |
-| Sub-agent supervision | TinyCode |
-| TUI composition, slash commands, CLI, config | TinyCode |
+| All 7 coding tools, registry | LiziCode |
+| Permission classifier/rules/gate/dialog | LiziCode |
+| JSONL sessions, resume, titles | LiziCode |
+| Truncation, budgeting, compaction | LiziCode |
+| System prompt, LIZI.md memory | LiziCode |
+| Skill discovery/loading, progressive disclosure | LiziCode |
+| MCP client lifecycle + adapter | LiziCode (on official MCP SDK) |
+| Sub-agent supervision | LiziCode |
+| TUI composition, slash commands, CLI, config | LiziCode |

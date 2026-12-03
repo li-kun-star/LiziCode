@@ -24,7 +24,10 @@ export interface GrepDetails {
   truncated: boolean;
 }
 
-/** Compile a filename glob into a matcher over full relative paths AND basenames. */
+/**
+ * Compile a filename glob into a matcher over full relative paths AND basenames.
+ * 把文件名 glob 编译成同时匹配完整相对路径和 basename 的匹配器。
+ */
 function compileGlob(pattern: string): (relativePath: string) => boolean {
   const fullPath = new RegExp(`^${globToRegExpSource(pattern)}$`);
   const base = new RegExp(`^${globToRegExpSource(pattern.split("/").pop() ?? "*")}$`);
@@ -33,6 +36,7 @@ function compileGlob(pattern: string): (relativePath: string) => boolean {
 
 /**
  * grep(pattern, path?, include?, ignoreCase?, maxResults?) — regex search over project text files.
+ * grep(pattern, path?, include?, ignoreCase?, maxResults?) — 对项目内文本文件做正则搜索。
  */
 export function createGrepTool(projectRoot: string): AgentTool<typeof grepSchema> {
   return {
@@ -72,8 +76,10 @@ export function createGrepTool(projectRoot: string): AgentTool<typeof grepSchema
           content = fs.readFileSync(absolute, "utf8");
         } catch {
           return true; // unreadable file: skip
+          // 无法读取的文件：跳过
         }
         if (content.includes("\0")) return true; // binary
+        // 二进制文件：跳过
         filesSearched++;
         const lines = content.split("\n");
         for (let index = 0; index < lines.length; index++) {

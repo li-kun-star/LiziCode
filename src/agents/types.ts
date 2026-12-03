@@ -1,6 +1,7 @@
 import type { AgentMessage } from "@earendil-works/pi-agent-core";
 
 /** Final result delivered from a finished worker back to the root agent. */
+/** 已结束 worker 回传给 root agent 的最终结果。 */
 export interface WorkerReport {
   id: string;
   name: string;
@@ -13,6 +14,7 @@ export interface WorkerReport {
 export type WorkerStatus = WorkerReport["status"];
 
 /** Extract the final assistant text of a finished transcript. */
+/** 从已结束的 transcript 中提取最后一条 assistant 文本。 */
 export function finalAssistantText(messages: readonly AgentMessage[]): string {
   for (let index = messages.length - 1; index >= 0; index--) {
     const message = messages[index];

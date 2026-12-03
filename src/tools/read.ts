@@ -31,6 +31,13 @@ export interface ReadDetails {
  * - very long lines are clipped;
  * - large files return a bounded window with explicit continuation hints;
  * - errors are actionable sentences, never raw stack traces.
+ * read(path, offset?, limit?) — 带行号、按窗口读取文件。
+ *
+ * 对模型友好的特性：
+ * - 输出行号，方便 edit 时直接复制锚点文本；
+ * - 超长行会被截断；
+ * - 大文件返回有界窗口，并给出明确的续读提示；
+ * - 错误信息是可操作的句子，绝不返回原始堆栈。
  */
 export function createReadTool(projectRoot: string): AgentTool<typeof readSchema> {
   return {
@@ -73,6 +80,7 @@ export function createReadTool(projectRoot: string): AgentTool<typeof readSchema
 
       const allLines = content.split("\n");
       // Trailing newline produces a phantom empty final element.
+      // 结尾换行符会产生一个多余空的末尾元素。
       if (allLines.length > 0 && allLines[allLines.length - 1] === "") allLines.pop();
 
       const totalLines = allLines.length;

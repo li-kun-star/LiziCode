@@ -7,11 +7,14 @@ import { SelectList } from "@earendil-works/pi-tui";
 /**
  * Modal permission dialog:
  *
- *   TinyCode wants to run: <title>
+ *   LiziCode wants to run: <title>
  *   <detail>
  *   › Allow once
  *     Always allow this pattern
  *     Deny
+ *
+ * 模态权限对话框：展示要执行的操作标题与详情，
+ * 并提供「允许一次 / 始终允许该模式 / 拒绝」三个选项。
  */
 export function showPermissionDialog(
   tui: TUI,
@@ -19,7 +22,7 @@ export function showPermissionDialog(
 ): Promise<PromptOutcome> {
   return new Promise<PromptOutcome>((resolve) => {
     const title = new Text(
-      `${bold(fg.brightYellow("Permission"))} ${fg.brightYellow("TinyCode wants to run:")}`,
+      `${bold(fg.brightYellow("Permission"))} ${fg.brightYellow("LiziCode wants to run:")}`,
     );
     const body = new Text(`  ${request.title}`);
     const detail =

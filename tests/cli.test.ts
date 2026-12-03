@@ -17,8 +17,8 @@ let context!: SlashContext;
 let oldHome: string | undefined;
 
 beforeAll(async () => {
-  oldHome = process.env.TINYCODE_HOME;
-  process.env.TINYCODE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "tc-slash-home-"));
+  oldHome = process.env.LIZICODE_HOME;
+  process.env.LIZICODE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "tc-slash-home-"));
   const harness = await bootstrapHarness({
     projectRoot,
     config: { permissionMode: "auto" },
@@ -35,14 +35,14 @@ beforeAll(async () => {
     subAgents: harness.subAgents,
     projectRoot,
     loadSession: async (id: string) => [`resumed ${id}`],
-    startNewSession: () => harness.session!.start(projectRoot, "mock/tinycode-mock"),
+    startNewSession: () => harness.session!.start(projectRoot, "mock/lizicode-mock"),
     requestExit: () => {},
   };
 });
 
 afterAll(() => {
-  if (oldHome === undefined) delete process.env.TINYCODE_HOME;
-  else process.env.TINYCODE_HOME = oldHome;
+  if (oldHome === undefined) delete process.env.LIZICODE_HOME;
+  else process.env.LIZICODE_HOME = oldHome;
 });
 
 describe("slash commands", () => {
@@ -69,7 +69,7 @@ describe("slash commands", () => {
     const lines = await executeSlashCommand("/status", context);
     const text = lines.join("\n");
     expect(text).toContain(`project root : ${projectRoot}`);
-    expect(text).toContain("model        : mock/tinycode-mock");
+    expect(text).toContain("model        : mock/lizicode-mock");
     expect(text).toContain("permissions  : mode=auto");
     expect(text).toContain("tools        : read");
   });
@@ -96,7 +96,7 @@ describe("slash commands", () => {
     const listing = (await executeSlashCommand("/model", context)).join("\n");
     expect(listing).toContain("current:");
     // The mock provider has auth configured implicitly.
-    const switchResult = (await executeSlashCommand("/model mock/tinycode-mock", context)).join("\n");
+    const switchResult = (await executeSlashCommand("/model mock/lizicode-mock", context)).join("\n");
     expect(switchResult.toLowerCase()).toContain("switched");
   });
 
@@ -142,7 +142,7 @@ describe("CLI smoke (built dist)", () => {
   function run(args: string[], opts: { cwd?: string; env?: Record<string, string> } = {}): string {
     return execFileSync(process.execPath, [cli, ...args], {
       cwd: opts.cwd ?? projectRoot,
-      env: { ...process.env, TINYCODE_HOME: os.tmpdir() + "/tc-cli-home", ...opts.env },
+      env: { ...process.env, LIZICODE_HOME: os.tmpdir() + "/tc-cli-home", ...opts.env },
       encoding: "utf8",
       timeout: 60000,
       stdio: ["ignore", "pipe", "pipe"],
@@ -150,7 +150,7 @@ describe("CLI smoke (built dist)", () => {
   }
 
   it("--version prints the version", () => {
-    expect(run(["--version"])).toMatch(/^tinycode \d+\.\d+\.\d+/);
+    expect(run(["--version"])).toMatch(/^lizicode \d+\.\d+\.\d+/);
   });
 
   it("--help prints usage with all documented flags", () => {
@@ -161,8 +161,8 @@ describe("CLI smoke (built dist)", () => {
   });
 
   it("-p runs one-shot with the mock model", () => {
-    const out = run(["-p", "describe this project"], { env: { TINYCODE_MODEL: "mock" }, cwd: os.tmpdir() });
-    expect(out).toContain("TinyCode mock model");
+    const out = run(["-p", "describe this project"], { env: { LIZICODE_MODEL: "mock" }, cwd: os.tmpdir() });
+    expect(out).toContain("LiziCode mock model");
   });
 
   it("errors gracefully without any API key or mock", () => {
@@ -171,7 +171,7 @@ describe("CLI smoke (built dist)", () => {
       run(["-p", "hello"], {
         cwd: os.tmpdir(),
         env: {
-          TINYCODE_MODEL: "",
+          LIZICODE_MODEL: "",
           ANTHROPIC_API_KEY: "",
           OPENAI_API_KEY: "",
           GROQ_API_KEY: "",

@@ -9,7 +9,7 @@ import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 
 /**
  * Hardening regressions for non-interactive permission semantics:
- *   tinycode -p            → ASK verdicts DENY (no dialog exists)
+ *   lizicode -p            → ASK verdicts DENY (no dialog exists)
  *   --permission-mode auto → explicit opt-in restores automation
  *   auto can never bypass hard DENY
  */
@@ -21,7 +21,7 @@ afterAll(async () => {
 
 async function bootPrintLike(permissionMode: "ask" | "auto", cwd?: string): Promise<Harness> {
   const home = fs.mkdtempSync(path.join(os.tmpdir(), "tc-perm-home-"));
-  process.env.TINYCODE_HOME = home;
+  process.env.LIZICODE_HOME = home;
   const project = cwd ?? fs.mkdtempSync(path.join(os.tmpdir(), "tc-perm-proj-"));
   const harness = await bootstrapHarness({
     projectRoot: project,
@@ -76,9 +76,9 @@ describe("headless (-p style) permission semantics", () => {
 
   beforeEach(() => {
     workdir = fs.mkdtempSync(path.join(os.tmpdir(), "tc-headless-"));
-    process.env.TINYCODE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "tc-headless-home-"));
-    // TINYCODE_PERMISSION_MODE must not leak an implicit auto into these tests.
-    delete process.env.TINYCODE_PERMISSION_MODE;
+    process.env.LIZICODE_HOME = fs.mkdtempSync(path.join(os.tmpdir(), "tc-headless-home-"));
+    // LIZICODE_PERMISSION_MODE must not leak an implicit auto into these tests.
+    delete process.env.LIZICODE_PERMISSION_MODE;
   });
 
   it("safe commands still execute when defaulting to ask", async () => {

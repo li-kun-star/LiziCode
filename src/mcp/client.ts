@@ -5,7 +5,9 @@ import type { McpServerConfig } from "../config/schema.js";
 /**
  * Thin wrapper around one stdio MCP server connection.
  * All failures are captured as state (`status`/`error`) so one broken server
- * never takes TinyCode down.
+ * never takes LiziCode down.
+ * 对单个 stdio MCP 服务器连接的轻量封装。所有失败都被捕获为状态
+ * （`status`/`error`），因此一个损坏的服务器绝不会拖垮 LiziCode。
  */
 export type McpConnectionState = "idle" | "connecting" | "connected" | "error" | "closed";
 
@@ -34,7 +36,10 @@ export class McpClient {
     return this._error;
   }
 
-  /** Connect and initialize with a bounded wait. */
+  /**
+   * Connect and initialize with a bounded wait.
+   * 连接并初始化，等待时间有上限。
+   */
   async connect(): Promise<void> {
     if (this._status === "connected") return;
     this._status = "connecting";
@@ -48,7 +53,7 @@ export class McpClient {
       cwd: this.config.cwd,
       stderr: "pipe",
     });
-    this.client = new Client({ name: "tinycode", version: "1.0.0" });
+    this.client = new Client({ name: "lizicode", version: "1.0.0" });
 
     try {
       await Promise.race([
@@ -80,7 +85,10 @@ export class McpClient {
     }
   }
 
-  /** Call a tool and flatten its content into model-friendly text. */
+  /**
+   * Call a tool and flatten its content into model-friendly text.
+   * 调用工具并将其内容扁平化为适合模型的文本。
+   */
   async callTool(toolName: string, args: Record<string, unknown>): Promise<{ text: string; isError: boolean }> {
     this.assertConnected();
     try {
@@ -124,6 +132,7 @@ export class McpClient {
       await this.client?.close();
     } catch {
       // best-effort teardown
+      // 尽力而为的清理
     }
     this.client = undefined;
     this.transport = undefined;

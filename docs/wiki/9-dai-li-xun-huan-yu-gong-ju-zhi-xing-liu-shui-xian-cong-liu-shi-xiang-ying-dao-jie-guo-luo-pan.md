@@ -1,14 +1,14 @@
-上一篇 [TinyCodeRuntime 解剖](8-tinycoderuntime-jie-pou-wu-ge-ce-lue-gou-zi-jie-ru-pi-dai-li-xun-huan) 回答了"五个策略钩子接在哪里"；本页回答"钩子之间发生了什么"。我们将沿一条完整的数据旅程下行：用户 prompt 进入循环 → 模型流式吐出 partial 消息 → 工具调用块被提取并校验 → 权限闸门裁决 → 工具并发或顺序执行 → 结果被截断、归档、写入 transcript 与 JSONL 会话文件。控制流全部位于 Pi（`@earendil-works/pi-agent-core`）的 `agentLoop` 中，TinyCode 只注入策略——理解这一职责边界是读懂本页的前提。
+上一篇 [LiziCodeRuntime 解剖](8-lizicoderuntime-jie-pou-wu-ge-ce-lue-gou-zi-jie-ru-pi-dai-li-xun-huan) 回答了"五个策略钩子接在哪里"；本页回答"钩子之间发生了什么"。我们将沿一条完整的数据旅程下行：用户 prompt 进入循环 → 模型流式吐出 partial 消息 → 工具调用块被提取并校验 → 权限闸门裁决 → 工具并发或顺序执行 → 结果被截断、归档、写入 transcript 与 JSONL 会话文件。控制流全部位于 Pi（`@earendil-works/pi-agent-core`）的 `agentLoop` 中，LiziCode 只注入策略——理解这一职责边界是读懂本页的前提。
 
 Sources: [ARCHITECTURE.md](ARCHITECTURE.md#L52-L61)
 
 ## 全景：一次 prompt 的数据旅程
 
-下图概括了从 `prompt()` 调用到结果落盘的完整流水线。左侧纵向链路是控制流（Pi 的双层循环），右侧三个方框是 TinyCode 在固定切面上安装的策略钩子；三处"落盘"标记对应后文的三级写入路径。
+下图概括了从 `prompt()` 调用到结果落盘的完整流水线。左侧纵向链路是控制流（Pi 的双层循环），右侧三个方框是 LiziCode 在固定切面上安装的策略钩子；三处"落盘"标记对应后文的三级写入路径。
 
 ```mermaid
 flowchart TD
-    A["prompt(text)<br/>TinyCodeRuntime"] --> B["Agent.runWithLifecycle<br/>isStreaming = true"]
+    A["prompt(text)<br/>LiziCodeRuntime"] --> B["Agent.runWithLifecycle<br/>isStreaming = true"]
     B --> C["agentLoop 内层 while<br/>hasMoreToolCalls || 有 steering 消息"]
     C --> D["transformContext 钩子<br/>(超预算则压缩本次请求视图)"]
     D --> E["convertToLlm + streamFn<br/>流式请求提供商"]
@@ -27,7 +27,7 @@ flowchart TD
     N -- "否" --> Z
 ```
 
-两个星号即"从流式响应到结果落盘"标题中的终点：工件目录里的完整输出文件，以及会话 JSONL 里的一行记录。整条链路上 TinyCode 从不决定"何时停止"或"如何解析工具调用"，只在这些切面上做策略拦截。
+两个星号即"从流式响应到结果落盘"标题中的终点：工件目录里的完整输出文件，以及会话 JSONL 里的一行记录。整条链路上 LiziCode 从不决定"何时停止"或"如何解析工具调用"，只在这些切面上做策略拦截。
 
 Sources: [agent-loop.js](node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js#L78-L173), [runtime.ts](src/agent/runtime.ts#L8-L15), [ARCHITECTURE.md](ARCHITECTURE.md#L38-L47)
 
@@ -37,7 +37,7 @@ Sources: [agent-loop.js](node_modules/@earendil-works/pi-agent-core/dist/agent-l
 
 Sources: [agent-loop.js](node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js#L85-L173)
 
-值得强调的是：TinyCode 没有安装 `shouldStopAfterTurn` 和 `prepareNextTurn`，也没有使用 `steer()`/`followUp()` API——对全仓库源码的检索证实这些扩展点保持原样未用。这意味着 TinyCode 场景下的循环退出条件非常朴素：某条助手消息不再包含工具调用，或流以 `error`/`aborted` 停止。队列机制是 Pi 提供的能力储备，而非本项目的行为路径。
+值得强调的是：LiziCode 没有安装 `shouldStopAfterTurn` 和 `prepareNextTurn`，也没有使用 `steer()`/`followUp()` API——对全仓库源码的检索证实这些扩展点保持原样未用。这意味着 LiziCode 场景下的循环退出条件非常朴素：某条助手消息不再包含工具调用，或流以 `error`/`aborted` 停止。队列机制是 Pi 提供的能力储备，而非本项目的行为路径。
 
 Sources: [types.d.ts](node_modules/@earendil-works/pi-agent-core/dist/types.d.ts#L200-L221)
 
@@ -58,13 +58,13 @@ Sources: [types.d.ts](node_modules/@earendil-works/pi-agent-core/dist/types.d.ts
 
 Sources: [agent.js](node_modules/@earendil-works/pi-agent-core/dist/agent.js#L326-L348), [agent.js](node_modules/@earendil-works/pi-agent-core/dist/agent.js#L380-L421), [agent.d.ts](node_modules/@earendil-works/pi-agent-core/dist/agent.d.ts#L60-L70)
 
-这个"先归约、再通知"的顺序决定了两个工程事实。其一，TinyCodeRuntime 构造时注册的会话记录器早于 TUI 注册的渲染处理器（bootstrap 先建 runtime、TUI 后订阅），所以每条消息总是**先落盘、后上屏**。其二，异常路径也有确定的持久化语义：`handleRunFailure` 会合成一条 `stopReason` 为 `"error"` 或 `"aborted"` 的助手消息，照常走完 `message_start/message_end/turn_end/agent_end` 序列——因此即使模型请求抛出未捕获异常，这条失败消息依然会被会话记录器写进 JSONL。
+这个"先归约、再通知"的顺序决定了两个工程事实。其一，LiziCodeRuntime 构造时注册的会话记录器早于 TUI 注册的渲染处理器（bootstrap 先建 runtime、TUI 后订阅），所以每条消息总是**先落盘、后上屏**。其二，异常路径也有确定的持久化语义：`handleRunFailure` 会合成一条 `stopReason` 为 `"error"` 或 `"aborted"` 的助手消息，照常走完 `message_start/message_end/turn_end/agent_end` 序列——因此即使模型请求抛出未捕获异常，这条失败消息依然会被会话记录器写进 JSONL。
 
 Sources: [runtime.ts](src/agent/runtime.ts#L57-L64), [tui/app.ts](src/tui/app.ts#L118), [agent.js](node_modules/@earendil-works/pi-agent-core/dist/agent.js#L349-L365)
 
 ## 流式响应阶段：partial 消息的就地替换
 
-`streamAssistantResponse` 是每个回合的起点，它完成三次转换后才发起请求：先用 TinyCode 注入的 `transformContext` 处理 AgentMessage 数组（超预算时生成摘要替换旧轮次——注意这只改变**本次请求的视图**，不改动活跃 transcript），再经 `convertToLlm` 转成提供商兼容格式，最后交给 `streamFn`。TinyCode 的 `streamFn` 就是 ModelRegistry 上那个包了一层 maxTokens 上限逻辑的 `models.streamSimple`，Mock 模式下则由脚本化的 faux provider 充当，让整条真实循环可以离线运转。
+`streamAssistantResponse` 是每个回合的起点，它完成三次转换后才发起请求：先用 LiziCode 注入的 `transformContext` 处理 AgentMessage 数组（超预算时生成摘要替换旧轮次——注意这只改变**本次请求的视图**，不改动活跃 transcript），再经 `convertToLlm` 转成提供商兼容格式，最后交给 `streamFn`。LiziCode 的 `streamFn` 就是 ModelRegistry 上那个包了一层 maxTokens 上限逻辑的 `models.streamSimple`，Mock 模式下则由脚本化的 faux provider 充当，让整条真实循环可以离线运转。
 
 Sources: [agent-loop.js](node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js#L178-L198), [manager.ts](src/context/manager.ts#L96-L104), [registry.ts](src/model/registry.ts#L116-L124)
 
@@ -113,7 +113,7 @@ flowchart LR
     E2 --> F
 ```
 
-**① prepare 阶段**先按名字在 `context.tools` 中查表（未命中直接产出 immediate 错误结果，不会惊动模型之外的世界）；可选的 `prepareArguments` shim 在 schema 校验前修正原始参数；随后 `validateToolArguments` 依据工具的 TypeBox 定义做强校验，任何抛出都被捕获为错误结果。**② gate 阶段**就是 TinyCode 安装的 `beforeToolCall`：把校验后的参数送进 `PermissionManager.check`，`deny` 裁决转化为 `{ block: true, reason }`，循环随即生成文本为 `"Permission denied: ..."` 的错误工具结果——注意被拒调用**消耗一个真实的 toolResult 消息**回到对话中，模型能看到拒绝理由并自行调整策略。裁决内部的优先级细节属于权限子系统的主题，见 [权限闸门裁决顺序](14-quan-xian-zha-men-cai-jue-shun-xu-ying-ju-jue-ji-yi-mo-shi-auto-yu-ask-hui-tui)。
+**① prepare 阶段**先按名字在 `context.tools` 中查表（未命中直接产出 immediate 错误结果，不会惊动模型之外的世界）；可选的 `prepareArguments` shim 在 schema 校验前修正原始参数；随后 `validateToolArguments` 依据工具的 TypeBox 定义做强校验，任何抛出都被捕获为错误结果。**② gate 阶段**就是 LiziCode 安装的 `beforeToolCall`：把校验后的参数送进 `PermissionManager.check`，`deny` 裁决转化为 `{ block: true, reason }`，循环随即生成文本为 `"Permission denied: ..."` 的错误工具结果——注意被拒调用**消耗一个真实的 toolResult 消息**回到对话中，模型能看到拒绝理由并自行调整策略。裁决内部的优先级细节属于权限子系统的主题，见 [权限闸门裁决顺序](14-quan-xian-zha-men-cai-jue-shun-xu-ying-ju-jue-ji-yi-mo-shi-auto-yu-ask-hui-tui)。
 
 Sources: [agent-loop.js](node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js#L393-L452), [runtime.ts](src/agent/runtime.ts#L44-L53)
 
@@ -121,7 +121,7 @@ Sources: [agent-loop.js](node_modules/@earendil-works/pi-agent-core/dist/agent-l
 
 Sources: [agent-loop.js](node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js#L453-L483), [read.ts](src/tools/read.ts#L35-L117), [types.d.ts](node_modules/@earendil-works/pi-agent-core/dist/types.d.ts#L339-L357)
 
-**④ finalize 阶段**执行 TinyCode 的 `afterToolCall` 覆写，合并语义是严格的字段级替换（content/details/isError/usage/terminate，省略即保留原值，无深合并）。**⑤ frame 阶段**把定稿结果装配成 `role: "toolResult"` 消息——此处有一处防御性归一化：无类型的 JS 扩展工具可能返回没有 content 的结果，框架强制补空数组以免 null 渗入会话历史或提供商载荷——然后为其发出 `message_start`/`message_end` 事件对。正是这个事件对触发了下一节要讲的第三级落盘。
+**④ finalize 阶段**执行 LiziCode 的 `afterToolCall` 覆写，合并语义是严格的字段级替换（content/details/isError/usage/terminate，省略即保留原值，无深合并）。**⑤ frame 阶段**把定稿结果装配成 `role: "toolResult"` 消息——此处有一处防御性归一化：无类型的 JS 扩展工具可能返回没有 content 的结果，框架强制补空数组以免 null 渗入会话历史或提供商载荷——然后为其发出 `message_start`/`message_end` 事件对。正是这个事件对触发了下一节要讲的第三级落盘。
 
 Sources: [agent-loop.js](node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js#L484-L518), [agent-loop.js](node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js#L534-L552), [manager.ts](src/context/manager.ts#L39-L40)
 
@@ -143,7 +143,7 @@ Sources: [agent-loop.js](node_modules/@earendil-works/pi-agent-core/dist/agent-l
 
 Sources: [manager.ts](src/context/manager.ts#L40-L70), [tool-results.ts](src/context/tool-results.ts#L17-L36), [bootstrap.ts](src/bootstrap.ts#L92-L97)
 
-第三级的触发点在订阅侧而非循环内部：TinyCodeRuntime 构造时注册的监听器只认一种事件——`message_end`，把 `event.message` 递给 `SessionManager.record`。这个时机选择有一个重要推论：**流式过程中的任何 partial 状态都不会触碰磁盘**，只有定稿消息（用户的 prompt、助手终稿、每条 toolResult）才会以同步 `appendFileSync` 逐行追加进 JSONL 文件；同步刷盘换来的是硬杀进程也不丢已完成的消息，而加载端对残缺末行的容忍进一步兜住了崩溃窗口。record 内部还做了双重防御——存储目录未初始化时静默跳过、写盘异常整体吞掉——因为持久化的定位是"尽力而为的可观测性"，绝不能反过来威胁活跃会话。JSONL 格式与崩溃安全的完整论述见 [追加式 JSONL 存储](19-zhui-jia-shi-jsonl-cun-chu-beng-kui-an-quan-de-hui-hua-chi-jiu-hua-she-ji)。
+第三级的触发点在订阅侧而非循环内部：LiziCodeRuntime 构造时注册的监听器只认一种事件——`message_end`，把 `event.message` 递给 `SessionManager.record`。这个时机选择有一个重要推论：**流式过程中的任何 partial 状态都不会触碰磁盘**，只有定稿消息（用户的 prompt、助手终稿、每条 toolResult）才会以同步 `appendFileSync` 逐行追加进 JSONL 文件；同步刷盘换来的是硬杀进程也不丢已完成的消息，而加载端对残缺末行的容忍进一步兜住了崩溃窗口。record 内部还做了双重防御——存储目录未初始化时静默跳过、写盘异常整体吞掉——因为持久化的定位是"尽力而为的可观测性"，绝不能反过来威胁活跃会话。JSONL 格式与崩溃安全的完整论述见 [追加式 JSONL 存储](19-zhui-jia-shi-jsonl-cun-chu-beng-kui-an-quan-de-hui-hua-chi-jiu-hua-she-ji)。
 
 Sources: [runtime.ts](src/agent/runtime.ts#L57-L64), [manager.ts](src/session/manager.ts#L52-L80), [storage.ts](src/session/storage.ts#L29-L32), [storage.ts](src/session/storage.ts#L38-L63)
 

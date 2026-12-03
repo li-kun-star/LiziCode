@@ -1,4 +1,4 @@
-模型层是编码智能体的"发动机接口"：所有上层子系统（代理循环、上下文压缩、子代理）最终都通过一个统一的入口拿到可用的 LLM。本文剖析 TinyCode 的 `ModelRegistry`——它如何在几十个内置提供商之上实现一条确定性的**模型选择链**，以及如何通过注入一个脚本化的 **Mock 提供商**让整个智能体在零网络、零密钥的条件下完整运行。
+模型层是编码智能体的"发动机接口"：所有上层子系统（代理循环、上下文压缩、子代理）最终都通过一个统一的入口拿到可用的 LLM。本文剖析 LiziCode 的 `ModelRegistry`——它如何在几十个内置提供商之上实现一条确定性的**模型选择链**，以及如何通过注入一个脚本化的 **Mock 提供商**让整个智能体在零网络、零密钥的条件下完整运行。
 
 ## 注册表的定位：pi-ai 提供商集合的薄封装
 
@@ -14,12 +14,12 @@ graph TB
     end
     subgraph Providers["注册进 models 的提供商"]
         BUILTIN["builtinModels()<br/>anthropic / openai / groq / ..."]
-        FAUX["fauxProvider('mock')<br/>tinycode-mock 模型"]
+        FAUX["fauxProvider('mock')<br/>lizicode-mock 模型"]
     end
     BUILTIN --> MODELS
     MOCK --> FAUX
     BOOT["bootstrapHarness"] -- "resolve(ref)" --> MODELS
-    RUNTIME["TinyCodeRuntime"] -- "streamFn" --> STREAMFN
+    RUNTIME["LiziCodeRuntime"] -- "streamFn" --> STREAMFN
     SUBAGENTS["SubAgentManager"] -- "streamFn" --> STREAMFN
     SUMM["压缩摘要器"] -- "completeSimple" --> MODELS
 ```
@@ -51,7 +51,7 @@ flowchart TD
 
 第一级是 **mock 短路**：只要 faux 提供商已注册且调用方要么点名 `provider === "mock"`、要么完全不表达偏好，就直接返回 mock 模型——这保证 mock 一旦启用便不会被真实提供商"截胡"。第二级处理完整的 `provider/model` 对，做目录内的精确查找，查不到时报错信息会引导用户运行 `--list-models` 或检查配置文件。第三级只拿到裸 model id 时，跨全部提供商扫描同 id 模型（例如只写 `gpt-5` 不写 `openai/gpt-5`）。第四级是无任何偏好时的兜底：调用 pi-ai 的 `getAvailable()`，它逐个提供商检测环境变量中的 API 密钥（如 `OPENAI_API_KEY`），返回第一个通过认证检查的模型。
 
-最终失败的报错信息值得注意——它不是一句干巴巴的"No model"，而是同时列出三条出路：设置任一提供商的环境变量密钥、在 `.tinycode/config.json` 写入 provider/model、或者用 `TINYCODE_MODEL=mock` 走离线脚本模型。这种"错误即文档"的设计让冷启动失败永远自带修复指南。
+最终失败的报错信息值得注意——它不是一句干巴巴的"No model"，而是同时列出三条出路：设置任一提供商的环境变量密钥、在 `.lizicode/config.json` 写入 provider/model、或者用 `LIZICODE_MODEL=mock` 走离线脚本模型。这种"错误即文档"的设计让冷启动失败永远自带修复指南。
 
 | 判定级 | 输入条件 | 匹配方式 | 失败行为 |
 |---|---|---|---|
@@ -69,29 +69,29 @@ Sources: [registry.ts](src/model/registry.ts#L72-L114)
 ```mermaid
 flowchart LR
     FLAG["CLI 标志<br/>--model openai/gpt-5"] -->|"parseModelRef"| REF
-    ENV["TINYCODE_MODEL=openai/gpt-5<br/>（loader 中覆盖文件值）"] --> CONFIG
-    FILE[".tinycode/config.json<br/>provider + model 字段"] --> CONFIG["loadConfig()"]
+    ENV["LIZICODE_MODEL=openai/gpt-5<br/>（loader 中覆盖文件值）"] --> CONFIG
+    FILE[".lizicode/config.json<br/>provider + model 字段"] --> CONFIG["loadConfig()"]
     CONFIG --> BOOT["bootstrapHarness:<br/>options.modelRef ?? config 字段"]
     FLAG --> BOOT
     BOOT --> REF["modelRef: ModelRef"]
     REF --> RESOLVE["registry.resolve(modelRef)"]
 ```
 
-字符串到结构化引用的转换由 `parseModelRef` 完成：按**第一个**斜杠切分，无斜杠则整体视为 model id。这意味着 `TINYCODE_MODEL=openai/gpt-5` 会拆成 `{provider: "openai", model: "gpt-5"}`，而 `TINYCODE_MODEL=gpt-5` 只设置 model、保留文件中的 provider。有一个刻意的例外：加载器在解析环境变量时会**跳过字面量 `"mock"`**——因为 mock 不是某个真实提供商下的模型，它的启用属于注册表职责，若混入 config 会污染后续的真实模型解析（测试专门验证了这一点）。`buildHarnessFromCli` 的文档注释将优先级总结为一句："flags > environment > config file"，而 bootstrap 内部的空值合并（`options.modelRef?.provider ?? config.provider`）正是这句话的实现载体。
+字符串到结构化引用的转换由 `parseModelRef` 完成：按**第一个**斜杠切分，无斜杠则整体视为 model id。这意味着 `LIZICODE_MODEL=openai/gpt-5` 会拆成 `{provider: "openai", model: "gpt-5"}`，而 `LIZICODE_MODEL=gpt-5` 只设置 model、保留文件中的 provider。有一个刻意的例外：加载器在解析环境变量时会**跳过字面量 `"mock"`**——因为 mock 不是某个真实提供商下的模型，它的启用属于注册表职责，若混入 config 会污染后续的真实模型解析（测试专门验证了这一点）。`buildHarnessFromCli` 的文档注释将优先级总结为一句："flags > environment > config file"，而 bootstrap 内部的空值合并（`options.modelRef?.provider ?? config.provider`）正是这句话的实现载体。
 
 | 来源 | 形态 | 解析位置 | 特殊规则 |
 |---|---|---|---|
 | CLI 标志 `-m/--model` | `"provider/model"` 字符串 | `parseModelRef`（args.ts） | 最高优先级 |
-| 环境变量 `TINYCODE_MODEL` | 同上 | loader 环境覆盖段 | 值为 `"mock"` 时被忽略 |
+| 环境变量 `LIZICODE_MODEL` | 同上 | loader 环境覆盖段 | 值为 `"mock"` 时被忽略 |
 | 项目配置文件 | `provider`/`model` 独立字段 | Zod schema 校验 | 可安全提交入库 |
 
 Sources: [loader.ts](src/config/loader.ts#L26-L32), [loader.ts](src/config/loader.ts#L96-L100), [args.ts](src/cli/args.ts#L85-L91), [commands.ts](src/cli/commands.ts#L59-L79), [bootstrap.ts](src/bootstrap.ts#L77-L81), [schema.ts](src/config/schema.ts#L17-L20)
 
 ## Mock 模型注入：faux 提供商与确定性脚本
 
-`enableMock()` 通过 pi-ai 的 `fauxProvider` 工厂注册一个 id 为 `"mock"`、唯一模型为 `tinycode-mock` 的假提供商，并用 `setProvider` 将其并入 `MutableModels` 集合——从此 mock 与真实提供商在类型系统里完全平权，代理循环无法区分自己正在对话的是 Claude 还是一段脚本。方法是幂等的单例：重复调用不会重复注册，但每次都会重置响应队列为默认引导消息。
+`enableMock()` 通过 pi-ai 的 `fauxProvider` 工厂注册一个 id 为 `"mock"`、唯一模型为 `lizicode-mock` 的假提供商，并用 `setProvider` 将其并入 `MutableModels` 集合——从此 mock 与真实提供商在类型系统里完全平权，代理循环无法区分自己正在对话的是 Claude 还是一段脚本。方法是幂等的单例：重复调用不会重复注册，但每次都会重置响应队列为默认引导消息。
 
-这个默认回复是为 `-p` 一次性模式准备的贴心设计：用户在没有任何密钥的情况下跑 `tinycode -p "hello"`，也能得到一段说明如何配置真实提供商的有用输出，而不是空转。测试场景则会立刻用 `setResponses` 覆盖这份默认脚本，注入自己的对话序列。
+这个默认回复是为 `-p` 一次性模式准备的贴心设计：用户在没有任何密钥的情况下跑 `lizicode -p "hello"`，也能得到一段说明如何配置真实提供商的有用输出，而不是空转。测试场景则会立刻用 `setResponses` 覆盖这份默认脚本，注入自己的对话序列。
 
 Mock 有三条互斥又互补的激活路径：
 
@@ -103,7 +103,7 @@ sequenceDiagram
     participant Reg as ModelRegistry
 
     User->>CLI: 启动命令
-    alt 显式指定 --mock 或 TINYCODE_MODEL=mock
+    alt 显式指定 --mock 或 LIZICODE_MODEL=mock
         CLI->>Boot: options.mock = true
         Boot->>Reg: enableMock()
         Reg-->>Boot: mock 模型
@@ -117,7 +117,7 @@ sequenceDiagram
     CLI->>User: 正常进入会话（带引导横幅）
 ```
 
-第一条是显式路径：`--mock` 标志或 `TINYCODE_MODEL=mock` 环境变量直接令 bootstrap 调用 `enableMock()`。第二条是**交互式引导回退**：TUI 启动时若 `resolve()` 抛出 `ModelNotConfiguredError`，CLI 不拒绝启动，而是捕获该异常后以 `mock: true` 重建整个 harness，并把原始错误消息作为 `onboarding` 通知传给界面——用户看到的是一个能用的应用加一段"去配密钥"的引导，而非一条退出码。第三条隐含在第一级的短路逻辑中：一旦 mock 已注册，空的 `ModelRef` 也会自动命中它。PTY 冒烟测试同时验证了这两条主路径：正常启动注入 `TINYCODE_MODEL=mock`，而清空全部密钥变量后启动则应触发引导流程。
+第一条是显式路径：`--mock` 标志或 `LIZICODE_MODEL=mock` 环境变量直接令 bootstrap 调用 `enableMock()`。第二条是**交互式引导回退**：TUI 启动时若 `resolve()` 抛出 `ModelNotConfiguredError`，CLI 不拒绝启动，而是捕获该异常后以 `mock: true` 重建整个 harness，并把原始错误消息作为 `onboarding` 通知传给界面——用户看到的是一个能用的应用加一段"去配密钥"的引导，而非一条退出码。第三条隐含在第一级的短路逻辑中：一旦 mock 已注册，空的 `ModelRef` 也会自动命中它。PTY 冒烟测试同时验证了这两条主路径：正常启动注入 `LIZICODE_MODEL=mock`，而清空全部密钥变量后启动则应触发引导流程。
 
 Sources: [registry.ts](src/model/registry.ts#L48-L70), [bootstrap.ts](src/bootstrap.ts#L69-L76), [cli/index.ts](src/cli/index.ts#L46-L71), [tui.pty.test.ts](tests/tui.pty.test.ts#L74-L88)
 
@@ -129,7 +129,7 @@ Sources: [registry.ts](src/model/registry.ts#L48-L70), [bootstrap.ts](src/bootst
 
 | 消费方 | 使用接口 | 是否经过 outputCap 钳制 |
 |---|---|---|
-| TinyCodeRuntime 主循环 | `streamFn` | 是 |
+| LiziCodeRuntime 主循环 | `streamFn` | 是 |
 | SubAgentManager 工作线程 | `streamFn` | 是 |
 | 会话压缩摘要器 | `completeSimple` 直调 | 否（单次小请求） |
 

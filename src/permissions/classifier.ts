@@ -8,17 +8,28 @@
  * This is deliberately heuristic: its job is to route decisions between
  * ALLOW / ASK, not to be a security sandbox. The permission layer treats
  * unknown commands conservatively.
+ *
+ * 一个小巧、可读的 shell 命令风险分类器。将命令行按分隔符（`&&`、`||`、`;`、`|`）
+ * 拆分为多个片段，根据每个片段的开头动词及少量结构信号（重定向）进行分类，
+ * 风险最高的片段决定整体结果。这是刻意设计的启发式方法：职责是在 ALLOW / ASK
+ * 之间路由决策，而非充当安全沙箱；权限层对未知命令采取保守处理。
  */
 
 export type CommandRisk = "safe" | "write" | "destructive";
 
 export interface CommandClassification {
   risk: CommandRisk;
-  /** Human-readable justifications, one per matched rule. */
+  /**
+   * Human-readable justifications, one per matched rule.
+   * 人类可读的判定理由，每条命中的规则对应一条。
+   */
   reasons: string[];
 }
 
-/** Highest risk wins; order matters. */
+/**
+ * Highest risk wins; order matters.
+ * 风险最高者胜出；顺序有影响。
+ */
 const RISK_ORDER: Record<CommandRisk, number> = { safe: 0, write: 1, destructive: 2 };
 
 interface VerbRule {
@@ -29,6 +40,7 @@ interface VerbRule {
 
 const VERB_RULES: VerbRule[] = [
   // Destructive operations — always require approval.
+  // 破坏性操作——始终需要批准。
   { risk: "destructive", label: "recursive delete (rm -r)", test: /\brm\s+(?:-{1,2}[\w-]+\s+)*-\w*r/i },
   { risk: "destructive", label: "forced delete (rm -f)", test: /\brm\s+(?:-{1,2}[\w-]+\s+)*-\w*f/i },
   { risk: "destructive", label: "git reset --hard", test: /^git\s+reset\s+--hard\b/ },
@@ -39,6 +51,7 @@ const VERB_RULES: VerbRule[] = [
   { risk: "destructive", label: "process kill", test: /^(pkill|killall|kill)\b/ },
 
   // Writes inside the workspace — approval depends on mode.
+  // 工作区内的写操作——是否需要批准取决于模式。
   { risk: "write", label: "package installation", test: /^(npm|pnpm|yarn|bun)\s+(install|i|add|remove|update|link|publish)\b/ },
   { risk: "write", label: "package execution", test: /^npx\b/ },
   { risk: "write", label: "pip install", test: /^pip3?\s+install\b/ },
@@ -50,6 +63,7 @@ const VERB_RULES: VerbRule[] = [
 ];
 
 // Commands considered read-only even though they are not in VERB_RULES.
+// 这些命令被视为只读，尽管它们不在 VERB_RULES 中。
 const SAFE_VERBS =
   /^(ls|cat|head|tail|grep|rg|find|tree|stat|file|wc|diff|cmp|sort|uniq|cut|awk|echo|printf|pwd|which|whoami|hostname|date|env|printenv|true|false|sleep|uname|basename|dirname|realpath|readlink|md5sum|shasum|sha256sum|base64|jq|node|deno|tsx|vitest|tsc|eslint|prettier)\b/;
 
@@ -78,6 +92,7 @@ function classifySegment(segment: string): CommandClassification {
     if (rule.test.test(segment)) raise(rule.risk, rule.label);
   }
   // Redirection into a file mutates the filesystem even for safe verbs.
+  // 重定向到文件会修改文件系统，即使动词本身是安全的。
   if (/>>?\s*\S+/.test(segment)) {
     raise("write", "output redirection");
   }
@@ -99,6 +114,8 @@ export function classifyCommand(command: string): CommandClassification {
 
   // Piping any content into a shell executes arbitrary code; detect it on the
   // whole line because splitSegments removes the pipe characters themselves.
+  // 将任何内容通过管道送入 shell 都会执行任意代码；需要在整行上检测，
+  // 因为 splitSegments 会移除管道字符本身。
   if (/\|\s*(ba|z|da)?sh\b/.test(command)) {
     reasons.push("pipe into a shell (curl … | sh)");
     risk = "destructive";

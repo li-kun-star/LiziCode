@@ -1,13 +1,13 @@
-TinyCode 的配置设计遵循一条朴素的原则：**能提交的配置与不能提交的密钥严格分离**。本页面向初学者，讲解配置从哪里来、以什么顺序生效，以及为什么 API 密钥被刻意排除在配置文件之外。读完本页，你将理解 `.tinycode/config.json` 的每个字段、全部环境变量的作用，以及启动时的密钥泄露防护机制。
+LiziCode 的配置设计遵循一条朴素的原则：**能提交的配置与不能提交的密钥严格分离**。本页面向初学者，讲解配置从哪里来、以什么顺序生效，以及为什么 API 密钥被刻意排除在配置文件之外。读完本页，你将理解 `.lizicode/config.json` 的每个字段、全部环境变量的作用，以及启动时的密钥泄露防护机制。
 
 ## 三层配置来源：优先级链是如何形成的
 
-TinyCode 没有引入任何配置框架，而是用三个互相叠加的配置层覆盖了绝大多数使用场景。优先级由注释明确声明：**命令行标志 > 环境变量 > 配置文件**，未被任何一层覆盖的字段最终落到代码内置的默认值上。
+LiziCode 没有引入任何配置框架，而是用三个互相叠加的配置层覆盖了绝大多数使用场景。优先级由注释明确声明：**命令行标志 > 环境变量 > 配置文件**，未被任何一层覆盖的字段最终落到代码内置的默认值上。
 
 ```mermaid
 flowchart LR
-    A["CLI 标志<br/>-m / --permission-mode"] -->|"最高优先级"| B["环境变量<br/>TINYCODE_MODEL 等"]
-    B -->|"次之"| C["配置文件<br/>.tinycode/config.json"]
+    A["CLI 标志<br/>-m / --permission-mode"] -->|"最高优先级"| B["环境变量<br/>LIZICODE_MODEL 等"]
+    B -->|"次之"| C["配置文件<br/>.lizicode/config.json"]
     C -->|"兜底"| D["内置默认值<br/>ask / 16384 / 30000..."]
     D --> E["Harness 装配<br/>bootstrapHarness"]
 ```
@@ -18,7 +18,7 @@ Sources: [commands.ts](src/cli/commands.ts#L56-L83)、[bootstrap.ts](src/bootstr
 
 ## config.json：项目级、可提交的配置文件
 
-配置文件位于项目根目录下的 `.tinycode/config.json`，**所有字段都是可选的**——文件不存在是完全正常的状态（测试验证了这一点：无文件时返回空配置且零警告）。文件缺失静默跳过，但文件存在却读不了（比如 JSON 写坏了）会产生非致命警告，程序继续以默认值运行。
+配置文件位于项目根目录下的 `.lizicode/config.json`，**所有字段都是可选的**——文件不存在是完全正常的状态（测试验证了这一点：无文件时返回空配置且零警告）。文件缺失静默跳过，但文件存在却读不了（比如 JSON 写坏了）会产生非致命警告，程序继续以默认值运行。
 
 字段全貌如下表所示：
 
@@ -58,32 +58,32 @@ Sources: [schema.ts](src/config/schema.ts#L7-L14)、[loader.ts](src/config/loade
 
 ## 环境变量：运行时覆盖与密钥注入通道
 
-环境变量承担两类完全不同的职责——**行为覆盖**和**凭据注入**。前者由 TinyCode 自己读取，后者则完全交给底层的 pi-ai 提供商库。
+环境变量承担两类完全不同的职责——**行为覆盖**和**凭据注入**。前者由 LiziCode 自己读取，后者则完全交给底层的 pi-ai 提供商库。
 
 | 环境变量 | 取值示例 | 作用 | 覆盖目标 |
 |---|---|---|---|
 | `ANTHROPIC_API_KEY` 等 | `sk-ant-…` | 提供商凭据（pi-ai 库读取） | 无对应文件字段（刻意设计） |
-| `TINYCODE_MODEL` | `openai/gpt-5` 或 `mock` | 默认模型，支持 `provider/model` 斜杠语法 | `provider` + `model` |
-| `TINYCODE_PERMISSION_MODE` | `ask` / `auto` | 默认审批模式 | `permissionMode` |
-| `TINYCODE_HOME` | `/tmp/tc-home` | 数据目录重定向（会话与工件存储位置） | 无文件字段 |
+| `LIZICODE_MODEL` | `openai/gpt-5` 或 `mock` | 默认模型，支持 `provider/model` 斜杠语法 | `provider` + `model` |
+| `LIZICODE_PERMISSION_MODE` | `ask` / `auto` | 默认审批模式 | `permissionMode` |
+| `LIZICODE_HOME` | `/tmp/tc-home` | 数据目录重定向（会话与工件存储位置） | 无文件字段 |
 
-`TINYCODE_MODEL` 的解析有一个容易踩坑的细节：只有包含斜杠时才会同时覆盖 `provider` 和 `model`，否则仅覆盖 `model`。另一个细节是 **`mock` 是保留值**——当它等于 `mock` 时加载器会直接忽略这个变量，因为 mock 模式的启用逻辑位于 bootstrap 层（检查 `process.env.TINYCODE_MODEL === "mock"`），如果让加载器把它当作真实模型写进配置，反而会污染正常的模型解析链。测试专门锁定了这个行为。
+`LIZICODE_MODEL` 的解析有一个容易踩坑的细节：只有包含斜杠时才会同时覆盖 `provider` 和 `model`，否则仅覆盖 `model`。另一个细节是 **`mock` 是保留值**——当它等于 `mock` 时加载器会直接忽略这个变量，因为 mock 模式的启用逻辑位于 bootstrap 层（检查 `process.env.LIZICODE_MODEL === "mock"`），如果让加载器把它当作真实模型写进配置，反而会污染正常的模型解析链。测试专门锁定了这个行为。
 
 Sources: [loader.ts](src/config/loader.ts#L96-L107)、[bootstrap.ts](src/bootstrap.ts#L73-L76)、[registry.ts](src/model/registry.ts#L23-L30)、[config.test.ts](tests/config.test.ts#L49-L61)、[config.test.ts](tests/config.test.ts#L85-L90)
 
-关于凭据注入：TinyCode 自身的代码从不接触 API 密钥。`ModelRegistry` 构造时注册 pi-ai 的全部内置提供商，这些提供商各自从标准命名的环境变量（`ANTHROPIC_API_KEY`、`OPENAI_API_KEY`、`GROQ_API_KEY`……）读取凭据。当你不指定模型时，注册表的解析链会自动挑选**第一个已完成认证配置**的模型；如果所有提供商都没有密钥，抛出的 `ModelNotConfiguredError` 会给出三条可操作的出路：设置某个 `*_API_KEY`、在 config.json 里指定模型、或用 `TINYCODE_MODEL=mock` 走离线脚本模式。
+关于凭据注入：LiziCode 自身的代码从不接触 API 密钥。`ModelRegistry` 构造时注册 pi-ai 的全部内置提供商，这些提供商各自从标准命名的环境变量（`ANTHROPIC_API_KEY`、`OPENAI_API_KEY`、`GROQ_API_KEY`……）读取凭据。当你不指定模型时，注册表的解析链会自动挑选**第一个已完成认证配置**的模型；如果所有提供商都没有密钥，抛出的 `ModelNotConfiguredError` 会给出三条可操作的出路：设置某个 `*_API_KEY`、在 config.json 里指定模型、或用 `LIZICODE_MODEL=mock` 走离线脚本模式。
 
 交互式 TUI 还有一层额外宽容：没有配置任何密钥时不拒绝启动，而是自动降级到 mock 模型并在界面里展示引导提示（onboarding notice），告诉你如何接入真实提供商。mock 模型的默认回复文案本身就是一份配置指南。
 
 Sources: [registry.ts](src/model/registry.ts#L101-L114)、[registry.ts](src/model/registry.ts#L48-L66)、[index.ts](src/cli/index.ts#L45-L69)
 
-`TINYCODE_HOME` 则服务于另一个正交的关注点：它是用户级数据目录（会话记录、工具结果工件都存放在其下的 `sessions/` 子目录），默认指向 `~/.tinycode`。重定向它的动机写在函数文档里——测试期间把数据写到临时目录，确保开发和 CI 永远不会污染真实主目录。
+`LIZICODE_HOME` 则服务于另一个正交的关注点：它是用户级数据目录（会话记录、工具结果工件都存放在其下的 `sessions/` 子目录），默认指向 `~/.lizicode`。重定向它的动机写在函数文档里——测试期间把数据写到临时目录，确保开发和 CI 永远不会污染真实主目录。
 
 Sources: [loader.ts](src/config/loader.ts#L6-L16)
 
 ## 密钥安全管理：四道防线为何层层设防
 
-这是整个配置体系中最能体现设计意图的部分。问题背景很现实：开发者经常顺手把 API 密钥粘进配置文件，而 TinyCode 的 config.json **定位为可提交进版本库的文件**——两者相遇就是一次密钥泄露事故。防御不是靠单一机制，而是四个互相独立的层次。
+这是整个配置体系中最能体现设计意图的部分。问题背景很现实：开发者经常顺手把 API 密钥粘进配置文件，而 LiziCode 的 config.json **定位为可提交进版本库的文件**——两者相遇就是一次密钥泄露事故。防御不是靠单一机制，而是四个互相独立的层次。
 
 ```mermaid
 flowchart TD
@@ -98,7 +98,7 @@ flowchart TD
 
 Sources: [loader.ts](src/config/loader.ts#L32-L53)、[loader.ts](src/config/loader.ts#L74-L80)、[config.test.ts](tests/config.test.ts#L63-L83)、[registry.ts](src/model/registry.ts#L26-L29)
 
-第三道防线的取舍值得初学者留意：扫描命中**只警告不拒绝加载**。这是一个深思熟虑的折中——如果直接拒绝启动，一个无关紧要的误报（比如字段名碰巧含 `token` 一词的非敏感配置）就会把整个工具锁死；而警告既保住了可用性，又确保泄露者几乎不可能错过提示。仓库根目录的 `.gitignore` 则构成最后一道静态防线，把 `.env`、`.env.*`、`*.pem`、`*.key` 和 `.tinycode/*.local.json` 全部排除在提交之外——后者为你提供了 config.json 之外的本地私有配置逃生舱。
+第三道防线的取舍值得初学者留意：扫描命中**只警告不拒绝加载**。这是一个深思熟虑的折中——如果直接拒绝启动，一个无关紧要的误报（比如字段名碰巧含 `token` 一词的非敏感配置）就会把整个工具锁死；而警告既保住了可用性，又确保泄露者几乎不可能错过提示。仓库根目录的 `.gitignore` 则构成最后一道静态防线，把 `.env`、`.env.*`、`*.pem`、`*.key` 和 `.lizicode/*.local.json` 全部排除在提交之外——后者为你提供了 config.json 之外的本地私有配置逃生舱。
 
 Sources: [loader.ts](src/config/loader.ts#L55-L59)、[.gitignore](.gitignore#L7-L12)、[README.md](README.md#L156-L168)
 
@@ -108,7 +108,7 @@ Sources: [loader.ts](src/config/loader.ts#L55-L59)、[.gitignore](.gitignore#L7-
 |---|---|
 | `provider` / `model` 选择 | `ANTHROPIC_API_KEY` 等一切凭据 |
 | `permissionMode`、`context.*` 调优参数 | 个人机器特有的路径覆盖 |
-| `mcpServers` 团队共享定义 | `TINYCODE_HOME` 等本机重定向 |
+| `mcpServers` 团队共享定义 | `LIZICODE_HOME` 等本机重定向 |
 | `maxOutputTokens` 预算上限 | —— |
 
 ## 动手实践：五分钟接入真实模型
@@ -116,20 +116,20 @@ Sources: [loader.ts](src/config/loader.ts#L55-L59)、[.gitignore](.gitignore#L7-
 把前面的知识串成一条操作路径。假设你要用 Anthropic 的模型：
 
 1. 在 shell 配置文件（如 `~/.zshrc`）中导出密钥并重启终端：`export ANTHROPIC_API_KEY=sk-ant-…`
-2. 运行 `tinycode --list-models` 验证凭据已被识别——该命令只列出已完成认证配置的模型，列表为空说明环境变量没生效。
-3. （可选）在项目里创建 `.tinycode/config.json` 固定模型选择，避免依赖"第一个可用模型"的隐式规则。
-4. 直接运行 `tinycode` 进入 TUI，状态栏确认当前模型。
+2. 运行 `lizicode --list-models` 验证凭据已被识别——该命令只列出已完成认证配置的模型，列表为空说明环境变量没生效。
+3. （可选）在项目里创建 `.lizicode/config.json` 固定模型选择，避免依赖"第一个可用模型"的隐式规则。
+4. 直接运行 `lizicode` 进入 TUI，状态栏确认当前模型。
 
 ```mermaid
 flowchart LR
-    S["导出 API_KEY"] --> T["tinycode --list-models"]
+    S["导出 API_KEY"] --> T["lizicode --list-models"]
     T -->|"列表为空"| S
     T -->|"看到目标模型"| U["可选：写入 config.json 固定模型"]
-    U --> V["tinycode 启动 TUI"]
-    T -->|"不想配密钥"| W["TINYCODE_MODEL=mock<br/>离线零配置体验"]
+    U --> V["lizicode 启动 TUI"]
+    T -->|"不想配密钥"| W["LIZICODE_MODEL=mock<br/>离线零配置体验"]
 ```
 
-临时切换场景不必改文件：`tinycode -m openai/gpt-5 --perm auto` 用 CLI 标志完成一次性覆盖，这正是优先级链顶层存在的意义。若遇到问题，对照下表排查：
+临时切换场景不必改文件：`lizicode -m openai/gpt-5 --perm auto` 用 CLI 标志完成一次性覆盖，这正是优先级链顶层存在的意义。若遇到问题，对照下表排查：
 
 | 症状 | 最可能原因 | 处理方式 |
 |---|---|---|
@@ -137,11 +137,11 @@ flowchart LR
 | 报 `Unknown model "x/y"` | config.json 或标志里的模型 ID 拼写错误 | 用 `--list-models` 对照精确 ID |
 | 启动打印 "look like API keys" 警告 | 密钥被误写进了 config.json | 把该字段删除，改用环境变量 |
 | 配置改动完全不生效 | JSON 语法错误导致整体回退为空配置 | 查看启动时的 `Invalid …config.json` 警告 |
-| 会话文件出现在意外位置 | `TINYCODE_HOME` 残留了旧值 | 检查该变量当前指向 |
+| 会话文件出现在意外位置 | `LIZICODE_HOME` 残留了旧值 | 检查该变量当前指向 |
 
 ## 本页要点回顾与本节后续
 
-配置体系的三条主线：**优先级链**（标志 > 环境 > 文件 > 默认值）、**容错语义**(缺失静默、损坏告警不崩溃、校验失败整体回退)、**密钥隔离**(schema 排除 + 扫描告警 + gitignore 兜底)。掌握了这些，你已经能安全地为任何项目配置 TinyCode。
+配置体系的三条主线：**优先级链**（标志 > 环境 > 文件 > 默认值）、**容错语义**(缺失静默、损坏告警不崩溃、校验失败整体回退)、**密钥隔离**(schema 排除 + 扫描告警 + gitignore 兜底)。掌握了这些，你已经能安全地为任何项目配置 LiziCode。
 
 接下来建议按目录顺序继续阅读：
 

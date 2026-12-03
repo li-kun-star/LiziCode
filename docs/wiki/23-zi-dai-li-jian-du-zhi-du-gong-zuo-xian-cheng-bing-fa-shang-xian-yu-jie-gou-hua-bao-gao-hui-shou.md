@@ -1,4 +1,4 @@
-TinyCode 的子代理系统由三个文件构成一个完整的监督闭环：`WorkerAgent` 提供与根对话完全隔离的只读研究实例，`SubAgentManager` 以"超限即拒绝"的策略约束并发数量，而四个根代理工具（`spawn_agent` / `list_agents` / `wait_agent` / `close_agent`）则构成结构化报告的提交与回收界面。本页面向高级读者，剖析这套机制如何在不引入操作系统级线程或进程的前提下，用纯异步对象实现"蜂群失控防护 + 单向数据流回收"。所有论断均以仓库内可验证代码为依据。
+LiziCode 的子代理系统由三个文件构成一个完整的监督闭环：`WorkerAgent` 提供与根对话完全隔离的只读研究实例，`SubAgentManager` 以"超限即拒绝"的策略约束并发数量，而四个根代理工具（`spawn_agent` / `list_agents` / `wait_agent` / `close_agent`）则构成结构化报告的提交与回收界面。本页面向高级读者，剖析这套机制如何在不引入操作系统级线程或进程的前提下，用纯异步对象实现"蜂群失控防护 + 单向数据流回收"。所有论断均以仓库内可验证代码为依据。
 
 Sources: [worker.ts](src/agents/worker.ts#L1-L66), [manager.ts](src/agents/manager.ts#L1-L150), [tools.ts](src/agents/tools.ts#L1-L96)
 
@@ -8,7 +8,7 @@ Sources: [worker.ts](src/agents/worker.ts#L1-L66), [manager.ts](src/agents/manag
 
 ```mermaid
 graph TD
-    Root["根代理 TinyCodeRuntime<br/>完整工具集 + 权限闸门"]
+    Root["根代理 LiziCodeRuntime<br/>完整工具集 + 权限闸门"]
     Registry["统一 ToolRegistry"]
 
     subgraph Tools ["根代理监督工具（仅注册给根）"]
@@ -152,4 +152,4 @@ Sources: [subagents.test.ts](tests/subagents.test.ts#L32-L127)
 
 ## 小结与延伸阅读
 
-TinyCode 的子代理监督是一个"小而完备"的参考实现：用对象图隔离替代沙箱、用拒绝式并发控制替代队列、用固定 Schema 加尾序文本提取实现报告回收，并且每一项安全属性（只读、无递归、有限并发、可中止、可观测）都能指出具体的结构性成因。理解这套机制的最佳后续路径是：先看[统一工具注册表：内置、MCP 与子代理工具的命名空间合并](11-tong-gong-ju-zhu-ce-biao-nei-zhi-mcp-yu-zi-dai-li-gong-ju-de-ming-ming-kong-jian-he-bing)了解监督工具在注册表中的合并位置，再到[TinyCodeRuntime 解剖：五个策略钩子接入 Pi 代理循环](8-tinycoderuntime-jie-pou-wu-ge-ce-lue-gou-zi-jie-ru-pi-dai-li-xun-huan)理解 worker 复用的运行时骨架，最后通过[全离线测试策略：脚本化 Mock 模型驱动真实代理循环的 E2E](26-quan-chi-xian-ce-shi-ce-lue-jiao-ben-hua-mock-mo-xing-qu-dong-zhen-shi-dai-li-xun-huan-de-e2e)掌握本文所引测试的底层驱动技术。
+LiziCode 的子代理监督是一个"小而完备"的参考实现：用对象图隔离替代沙箱、用拒绝式并发控制替代队列、用固定 Schema 加尾序文本提取实现报告回收，并且每一项安全属性（只读、无递归、有限并发、可中止、可观测）都能指出具体的结构性成因。理解这套机制的最佳后续路径是：先看[统一工具注册表：内置、MCP 与子代理工具的命名空间合并](11-tong-gong-ju-zhu-ce-biao-nei-zhi-mcp-yu-zi-dai-li-gong-ju-de-ming-ming-kong-jian-he-bing)了解监督工具在注册表中的合并位置，再到[LiziCodeRuntime 解剖：五个策略钩子接入 Pi 代理循环](8-lizicoderuntime-jie-pou-wu-ge-ce-lue-gou-zi-jie-ru-pi-dai-li-xun-huan)理解 worker 复用的运行时骨架，最后通过[全离线测试策略：脚本化 Mock 模型驱动真实代理循环的 E2E](26-quan-chi-xian-ce-shi-ce-lue-jiao-ben-hua-mock-mo-xing-qu-dong-zhen-shi-dai-li-xun-huan-de-e2e)掌握本文所引测试的底层驱动技术。

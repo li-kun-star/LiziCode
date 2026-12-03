@@ -9,9 +9,9 @@ import { fauxAssistantMessage, fauxToolCall } from "@earendil-works/pi-ai";
 
 /**
  * Regression tests for the default session lifecycle:
- *   tinycode            → live new session
- *   tinycode --continue → newest session for THIS cwd only
- *   tinycode --session  → that session
+ *   lizicode            → live new session
+ *   lizicode --continue → newest session for THIS cwd only
+ *   lizicode --session  → that session
  *   /new                → fresh id + cleared context, harness intact
  *   /resume <id>        → live context replaced by target session
  */
@@ -21,8 +21,8 @@ let sessDir: string;
 
 beforeEach(() => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), "tc-session-lifecycle-"));
-  process.env.TINYCODE_HOME = home;
-  // Production storage lives at $TINYCODE_HOME/sessions.
+  process.env.LIZICODE_HOME = home;
+  // Production storage lives at $LIZICODE_HOME/sessions.
   sessDir = path.join(home, "sessions");
 });
 
@@ -97,7 +97,7 @@ describe("default interactive session lifecycle (harness level)", () => {
       projectRoot: fs.mkdtempSync(path.join(os.tmpdir(), "tc-life-proj-")),
       config: { permissionMode: "auto" },
       mock: true,
-      // what plain `tinycode` now does
+      // what plain `lizicode` now does
       session: resolveInteractiveSession({ continueLast: false, sessionId: undefined }, process.cwd()),
     });
   }
@@ -129,7 +129,7 @@ describe("default interactive session lifecycle (harness level)", () => {
       await harness.runtime.prompt("belongs to old session");
 
       // What TuiApp.startNewSession + agent.reset do for /new:
-      const newId = harness.session!.start(harness.projectRoot, "mock/tinycode-mock");
+      const newId = harness.session!.start(harness.projectRoot, "mock/lizicode-mock");
       harness.runtime.agent.reset();
       expect(newId).not.toBe(oldId);
 
@@ -160,7 +160,7 @@ describe("default interactive session lifecycle (harness level)", () => {
       const toolsBefore = harness.tools.names().join(",");
 
       // /new
-      harness.session!.start(workdir, "mock/tinycode-mock");
+      harness.session!.start(workdir, "mock/lizicode-mock");
       harness.runtime.agent.reset();
 
       expect(harness.runtime.agent.state.model).toBe(modelBefore);
@@ -216,7 +216,7 @@ describe("default interactive session lifecycle (harness level)", () => {
       expect(resumed.runtime.agent.state.messages.length).toBeGreaterThan(0);
 
       // /resume(idA): attach + replace live transcript.
-      resumed.session!.attach(idA, resumed.projectRoot, "mock/tinycode-mock");
+      resumed.session!.attach(idA, resumed.projectRoot, "mock/lizicode-mock");
       const loadedA = resumed.session!.load(idA)!;
       const current = [...resumed.runtime.agent.state.messages];
       current.splice(0, current.length, ...loadedA.messages);

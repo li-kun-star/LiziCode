@@ -2,10 +2,14 @@
  * Minimal CLI argument parser (no dependency needed for our flag set).
  *
  * Supported:
- *   tinycode [--help] [--version]
- *   tinycode [--continue | --session <id>] [--model provider/model]
+ *   lizicode [--help] [--version]
+ *   lizicode [--continue | --session <id>] [--model provider/model]
  *            [--permission-mode ask|auto] [--mock] [--list-models]
- *   tinycode -p "prompt"        non-interactive print mode
+ *   lizicode -p "prompt"        non-interactive print mode
+ *
+ * 极简的 CLI 参数解析器（就这几个 flag，无需引入依赖）。
+ * 支持：--help/--version、--continue/--session、--model、
+ * --permission-mode、--mock、--list-models，以及 -p 非交互打印模式。
  */
 export interface CliArgs {
   help: boolean;
@@ -74,6 +78,7 @@ export function parseArgs(argv: readonly string[]): CliArgs {
         const value = argv[++index];
         if (value === undefined) throw new CliArgsError("-p requires a prompt string");
         // Allow the prompt to be the rest of the arguments when quoted loosely.
+        // 宽松引用时，允许剩余参数全部并入 prompt。
         args.prompt = [value, ...argv.slice(index + 1)].join(" ");
         index = argv.length;
         break;
@@ -92,7 +97,10 @@ export function parseArgs(argv: readonly string[]): CliArgs {
   return args;
 }
 
-/** Split "provider/model" into its parts. */
+/**
+ * Split "provider/model" into its parts.
+ * 将 "provider/model" 拆分为 provider 与 model 两部分。
+ */
 export function parseModelRef(ref: string): ModelRefLike {
   const slash = ref.indexOf("/");
   if (slash === -1) return { model: ref };

@@ -19,6 +19,10 @@ import { saveArtifact, truncateMiddle } from "./tool-results.js";
  *   preserved as an artifact file).
  * - transformContext: when the estimated context exceeds the budget, older
  *   turns are replaced by an LLM-generated summary before the next request.
+ *
+ * ContextManager 持有运行时安装的两个上下文策略钩子：
+ * - afterToolCall：限制对话记录中每条工具结果的大小（完整输出保存为 artifact 文件）。
+ * - transformContext：当估算的上下文超出预算时，在下一次请求前用 LLM 生成的摘要替换较旧的轮次。
  */
 
 export interface Summarizer {
@@ -27,7 +31,10 @@ export interface Summarizer {
 
 export interface ContextManagerOptions {
   maxToolResultChars: number;
-  /** Auto-compact above this many estimated tokens; 0 disables auto mode. */
+  /**
+   * Auto-compact above this many estimated tokens; 0 disables auto mode.
+   * 估算 token 数超过此值时自动 compaction；0 表示禁用自动模式。
+   */
   compactAboveTokens: number;
   keepRecentMessages: number;
   artifactsDir?: string;
@@ -36,7 +43,10 @@ export interface ContextManagerOptions {
 export class ContextManager {
   constructor(private readonly options: ContextManagerOptions) {}
 
-  /** Agent.afterToolCall hook: enforce the per-result size budget. */
+  /**
+   * Agent.afterToolCall hook: enforce the per-result size budget.
+   * Agent.afterToolCall 钩子：强制执行单条结果的大小预算。
+   */
   handleAfterToolCall(context: AfterToolCallContext): AfterToolCallResult | undefined {
     const result = context.result;
     let droppedTotal = 0;
@@ -56,6 +66,7 @@ export class ContextManager {
           };
         } catch {
           // Artifact persistence is best-effort; truncation still applies.
+          // artifact 持久化是尽力而为的；截断仍然生效。
         }
       }
       return { type: "text" as const, text: truncated.text };
@@ -81,6 +92,8 @@ export class ContextManager {
   /**
    * Compact a transcript into [summary message, ...recent].
    * Returns the input unchanged when there is nothing safely compactable.
+   * 将对话记录压缩为 [摘要消息, ...最近消息]。
+   * 没有可安全压缩的内容时，原样返回输入。
    */
   async compact(
     messages: readonly AgentMessage[],

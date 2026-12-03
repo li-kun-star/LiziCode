@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import type { AgentTool } from "@earendil-works/pi-agent-core";
 import type { Model } from "@earendil-works/pi-ai";
-import { TinyCodeRuntime } from "./agent/runtime.js";
+import { LiziCodeRuntime } from "./agent/runtime.js";
 import { buildSystemPrompt } from "./agent/prompt.js";
 import type { Summarizer } from "./context/manager.js";
 import { ContextManager } from "./context/manager.js";
@@ -22,7 +22,7 @@ import {
   createWriteTool,
 } from "./tools/index.js";
 import { ToolRegistry } from "./tools/registry.js";
-import type { McpServerConfig, TinyCodeConfig } from "./config/schema.js";
+import type { McpServerConfig, LiziCodeConfig } from "./config/schema.js";
 import { McpManager } from "./mcp/manager.js";
 import { registerMcpTools } from "./mcp/adapter.js";
 import { ModelRegistry, type ModelRef } from "./model/registry.js";
@@ -37,11 +37,14 @@ const COMPACTION_SYSTEM_PROMPT =
  * bootstrapHarness assembles the whole product around the Pi Agent loop:
  * tools, permissions, context policy, session persistence, skills, MCP and
  * sub-agents. Both the TUI and the non-interactive mode build on this.
+ * bootstrapHarness 围绕 Pi Agent 循环组装整个产品：工具、权限、上下文策略、
+ * 会话持久化、skills、MCP 和 sub-agents。TUI 和非交互模式都构建于此之上。
  */
 export interface BootstrapOptions {
   projectRoot: string;
-  config: TinyCodeConfig;
+  config: LiziCodeConfig;
   /** CLI/config resolved model reference. */
+  /** 由 CLI/配置解析出的模型引用。 */
   modelRef?: ModelRef;
   mock?: boolean;
   session?: { mode: "new" } | { mode: "attach"; id: string };
@@ -49,12 +52,12 @@ export interface BootstrapOptions {
 
 export interface Harness {
   projectRoot: string;
-  config: TinyCodeConfig;
+  config: LiziCodeConfig;
   models: ModelRegistry;
   model: Model<any>;
   permissions: PermissionManager;
   contextManager: ContextManager;
-  runtime: TinyCodeRuntime;
+  runtime: LiziCodeRuntime;
   tools: ToolRegistry;
   session?: SessionManager;
   skills: SkillRegistry;
@@ -69,9 +72,11 @@ export async function bootstrapHarness(options: BootstrapOptions): Promise<Harne
   const models = new ModelRegistry();
   // Sensible default: full 32k+ model limits trip prepaid-credit preflight
   // checks (OpenRouter 402). Override via config.maxOutputTokens.
+  // 合理的默认值：完整的 32k+ 模型上限会触发预付费额度预检（OpenRouter 402）。
+  // 可通过 config.maxOutputTokens 覆盖。
   models.setMaxOutputTokens(config.maxOutputTokens ?? 16384);
-  const wantMock = options.mock === true || process.env.TINYCODE_MODEL === "mock";
-  if (wantMock || (!options.modelRef && !config.provider && !config.model && process.env.TINYCODE_MODEL === "mock")) {
+  const wantMock = options.mock === true || process.env.LIZICODE_MODEL === "mock";
+  if (wantMock || (!options.modelRef && !config.provider && !config.model && process.env.LIZICODE_MODEL === "mock")) {
     models.enableMock();
   }
   const modelRef: ModelRef = {
@@ -81,12 +86,14 @@ export async function bootstrapHarness(options: BootstrapOptions): Promise<Harne
   const model = await models.resolve(modelRef);
 
   // Permissions
+  // 权限
   const permissions = new PermissionManager({
     mode: config.permissionMode ?? "ask",
     projectRoot,
   });
 
   // Context policy
+  // 上下文策略
   const contextLimit = typeof model.contextWindow === "number" ? model.contextWindow : undefined;
   const contextManager = new ContextManager({
     maxToolResultChars: config.context?.maxToolResultChars ?? 30_000,
@@ -98,10 +105,12 @@ export async function bootstrapHarness(options: BootstrapOptions): Promise<Harne
   });
 
   // Skills (progressive disclosure: only summaries enter the prompt)
+  // Skills（渐进式披露：只有摘要进入 prompt）
   const skills = new SkillRegistry();
   skills.discover(projectRoot);
 
   // Sessions
+  // 会话
   let session: SessionManager | undefined;
   if (options.session) {
     session = new SessionManager(sessionsDir());
@@ -113,6 +122,7 @@ export async function bootstrapHarness(options: BootstrapOptions): Promise<Harne
   }
 
   // Tools
+  // 工具
   const tools = new ToolRegistry();
   for (const factory of [
     createReadTool,
@@ -128,6 +138,7 @@ export async function bootstrapHarness(options: BootstrapOptions): Promise<Harne
   tools.register(createLoadSkillTool(skills));
 
   // Sub-agents (workers are read-only)
+  // Sub-agents（worker 是只读的）
   const workerTools: AgentTool[] = [
     createReadTool(projectRoot),
     createGrepTool(projectRoot),
@@ -144,6 +155,7 @@ export async function bootstrapHarness(options: BootstrapOptions): Promise<Harne
   for (const tool of createSubAgentTools(subAgents)) tools.register(tool);
 
   // MCP servers (failures recorded, never fatal)
+  // MCP 服务器（失败会被记录，绝不致命）
   let mcp: McpManager | undefined;
   const mcpServers = (config.mcpServers ?? {}) as Record<string, McpServerConfig>;
   if (Object.keys(mcpServers).length > 0) {
@@ -152,7 +164,8 @@ export async function bootstrapHarness(options: BootstrapOptions): Promise<Harne
     registerMcpTools(tools, mcp);
   }
 
-  // System prompt with project memory (TINY.md, compatible fallbacks)
+  // System prompt with project memory (LIZI.md, compatible fallbacks)
+  // 带项目记忆（LIZI.md 及兼容替代文件）的 system prompt
   const memory = readProjectMemory(projectRoot);
   const systemPrompt = buildSystemPrompt({
     projectRoot,
@@ -163,7 +176,7 @@ export async function bootstrapHarness(options: BootstrapOptions): Promise<Harne
 
   const summarize = makeDefaultSummarizer(models, model);
 
-  const runtime = new TinyCodeRuntime({
+  const runtime = new LiziCodeRuntime({
     projectRoot,
     systemPrompt,
     model,
@@ -176,6 +189,7 @@ export async function bootstrapHarness(options: BootstrapOptions): Promise<Harne
   });
 
   // Resume an attached session into the live transcript.
+  // 将附加（attach）的会话恢复到当前 transcript 中。
   if (session && options.session?.mode === "attach") {
     const loaded = session.load(options.session.id);
     if (loaded) {
@@ -203,21 +217,24 @@ export async function bootstrapHarness(options: BootstrapOptions): Promise<Harne
   };
 }
 
-/** Project memory: TINY.md is the standard; AGENTS.md/CLAUDE.md are compatible extras. */
+/** Project memory: LIZI.md is the standard; AGENTS.md/CLAUDE.md are compatible extras. */
+/** 项目记忆：LIZI.md 是标准；AGENTS.md/CLAUDE.md 是兼容的补充。 */
 function readProjectMemory(projectRoot: string): string | undefined {
   const parts: string[] = [];
-  for (const name of ["TINY.md", "AGENTS.md", "CLAUDE.md"]) {
+  for (const name of ["LIZI.md", "AGENTS.md", "CLAUDE.md"]) {
     try {
       const text = fs.readFileSync(path.join(projectRoot, name), "utf8").trim();
       if (text.length > 0) parts.push(`### ${name}\n\n${text}`);
     } catch {
       // file absent: skip
+      // 文件不存在：跳过
     }
   }
   return parts.length > 0 ? parts.join("\n\n") : undefined;
 }
 
 /** Default compaction summarizer: one plain LLM call via pi-ai Models. */
+/** 默认的 compaction 摘要器：通过 pi-ai Models 发起一次普通 LLM 调用。 */
 function makeDefaultSummarizer(models: ModelRegistry, model: Model<any>): Summarizer {
   return async (transcript, signal) => {
     try {

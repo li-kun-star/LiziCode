@@ -1,4 +1,4 @@
-本文剖析 TinyCode 测试工程的核心：如何在不访问任何网络的前提下，用一段预先编排好的"模型剧本"驱动真实的 Pi Agent 运行时、七大内置工具、权限闸门、上下文管理与会话持久化，完成一次端到端的"诊断—修复—验证"闭环。核心思想只有一句话——**只替换 LLM 边界，其余子系统全部真实运行**。理解这一页需要先了解 [Harness 装配流程](7-harness-zhuang-pei-liu-cheng-bootstrap-ru-he-chuan-lian-quan-bu-zi-xi-tong) 与 [TinyCodeRuntime 解剖](8-tinycoderuntime-jie-pou-wu-ge-ce-lue-gou-zi-jie-ru-pi-dai-li-xun-huan)。
+本文剖析 LiziCode 测试工程的核心：如何在不访问任何网络的前提下，用一段预先编排好的"模型剧本"驱动真实的 Pi Agent 运行时、七大内置工具、权限闸门、上下文管理与会话持久化，完成一次端到端的"诊断—修复—验证"闭环。核心思想只有一句话——**只替换 LLM 边界，其余子系统全部真实运行**。理解这一页需要先了解 [Harness 装配流程](7-harness-zhuang-pei-liu-cheng-bootstrap-ru-he-chuan-lian-quan-bu-zi-xi-tong) 与 [LiziCodeRuntime 解剖](8-lizicoderuntime-jie-pou-wu-ge-ce-lue-gou-zi-jie-ru-pi-dai-li-xun-huan)。
 
 Sources: [harness.e2e.test.ts](tests/harness.e2e.test.ts#L10-L19)
 
@@ -21,7 +21,7 @@ Sources: [harness.e2e.test.ts](tests/harness.e2e.test.ts#L16-L19), [runtime.ts](
 
 ## Mock 模型的注入链路
 
-注入发生在 `bootstrapHarness` 的最前端。当传入 `mock: true` 或环境变量 `TINYCODE_MODEL=mock` 时，`ModelRegistry.enableMock()` 会向 pi-ai 注册一个名为 `mock/tinycode-mock` 的确定性提供方，并把它挂进统一的模型集合。此后 `resolve()` 在已注册 mock 且调用方未显式指定 provider/model 时优先返回这个 mock 模型——这意味着测试代码无需关心模型选择逻辑，装配流程与生产路径完全同构。
+注入发生在 `bootstrapHarness` 的最前端。当传入 `mock: true` 或环境变量 `LIZICODE_MODEL=mock` 时，`ModelRegistry.enableMock()` 会向 pi-ai 注册一个名为 `mock/lizicode-mock` 的确定性提供方，并把它挂进统一的模型集合。此后 `resolve()` 在已注册 mock 且调用方未显式指定 provider/model 时优先返回这个 mock 模型——这意味着测试代码无需关心模型选择逻辑，装配流程与生产路径完全同构。
 
 ```mermaid
 flowchart LR
@@ -41,7 +41,7 @@ flowchart LR
     SFN --> SS["streamSimple → 依次弹出脚本条目"]
 ```
 
-值得注意的细节是 `enableMock()` 在注册时会预置一条默认回复，提示用户配置真实 API key——这让 `tinycode --mock` 与 `-p` 一次性模式即使没有任何脚本能跑出有用输出；而测试通过 `setResponses()` 整体覆写这条默认值。CLI 侧还有一条容错路径：未配置任何密钥时交互式启动不报错退出，而是自动降级到 mock 模式并在 UI 内引导用户完成配置。
+值得注意的细节是 `enableMock()` 在注册时会预置一条默认回复，提示用户配置真实 API key——这让 `lizicode --mock` 与 `-p` 一次性模式即使没有任何脚本能跑出有用输出；而测试通过 `setResponses()` 整体覆写这条默认值。CLI 侧还有一条容错路径：未配置任何密钥时交互式启动不报错退出，而是自动降级到 mock 模式并在 UI 内引导用户完成配置。
 
 Sources: [registry.ts](src/model/registry.ts#L48-L66), [registry.ts](src/model/registry.ts#L68-L81), [bootstrap.ts](src/bootstrap.ts#L69-L81), [index.ts](src/cli/index.ts#L46-L69)
 
@@ -112,13 +112,13 @@ Sources: [harness.e2e.test.ts](tests/harness.e2e.test.ts#L59-L105), [runtime.ts]
 
 ## 测试隔离：临时工作区与环境重定向
 
-E2E 会真实写文件、真实执行 shell 命令，隔离机制因此比普通单测严格得多。`beforeEach` 用 `mkdtempSync` 在系统临时目录下创建一次性工作区，只拷入坏的 `add.js` 并内联生成配套的 `add.test.js`——仓库内的 fixture 永不被测试污染。用户级数据目录则通过 `TINYCODE_HOME` 重定向到临时区，使会话 JSONL、压缩工件等全部落在沙箱内；`afterAll` 统一关闭所有 harness，确保 MCP 子进程与子代理线程不泄漏到其他测试文件。
+E2E 会真实写文件、真实执行 shell 命令，隔离机制因此比普通单测严格得多。`beforeEach` 用 `mkdtempSync` 在系统临时目录下创建一次性工作区，只拷入坏的 `add.js` 并内联生成配套的 `add.test.js`——仓库内的 fixture 永不被测试污染。用户级数据目录则通过 `LIZICODE_HOME` 重定向到临时区，使会话 JSONL、压缩工件等全部落在沙箱内；`afterAll` 统一关闭所有 harness，确保 MCP 子进程与子代理线程不泄漏到其他测试文件。
 
 | 隔离手段 | 防护目标 |
 | --- | --- |
 | `mkdtempSync` 临时目录 | 每个用例独立的 projectRoot，互不可见 |
 | 仅拷贝 fixture 单文件 | 仓库内 `fixtures/broken-project/` 保持只读 |
-| `process.env.TINYCODE_HOME` 重定向 | 会话存储不写入开发者真实的 `~/.tinycode` |
+| `process.env.LIZICODE_HOME` 重定向 | 会话存储不写入开发者真实的 `~/.lizicode` |
 | `afterAll` 批量 shutdown | 回收 MCP stdio 进程与并发子代理资源 |
 
 Sources: [harness.e2e.test.ts](tests/harness.e2e.test.ts#L21-L45), [loader.ts](src/config/loader.ts#L7-L14)

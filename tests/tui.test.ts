@@ -82,7 +82,7 @@ describe("StatusBar", () => {
       agentsMax: 3,
       sessionId: "abcdef1234567890",
       busy: true,
-      cwd: "/work/tinycode",
+      cwd: "/work/lizicode",
     });
     const rendered = plain(bar.component.render(240));
     expect(rendered).toContain("anthropic/claude-sonnet-4");

@@ -1,10 +1,10 @@
-本页是 TinyCode 交互式终端界面的日常操作手册。读完你将掌握：屏幕四个区域的分工、中断与退出的按键语义、输入框的多行与历史记录技巧、全部 12 条斜杠命令的作用，以及权限弹窗和状态栏的读法。关于界面内部如何渲染这些元素（组件树与重绘规则），请进阶阅读[流式 TUI 组成：组件树、事件映射与显式重绘规则](24-liu-shi-tui-zu-cheng-zu-jian-shu-shi-jian-ying-she-yu-xian-shi-zhong-hui-gui-ze)；本页只关注"怎么用"。
+本页是 LiziCode 交互式终端界面的日常操作手册。读完你将掌握：屏幕四个区域的分工、中断与退出的按键语义、输入框的多行与历史记录技巧、全部 12 条斜杠命令的作用，以及权限弹窗和状态栏的读法。关于界面内部如何渲染这些元素（组件树与重绘规则），请进阶阅读[流式 TUI 组成：组件树、事件映射与显式重绘规则](24-liu-shi-tui-zu-cheng-zu-jian-shu-shi-jian-ying-she-yu-xian-shi-zhong-hui-gui-ze)；本页只关注"怎么用"。
 
 启动后你看到的第一行提示就是操作纲领："Type a task, or /help for commands. Ctrl+C aborts/exits."——输入任务描述即可开工，输入 `/help` 可随时查看命令清单。Sources: [app.ts](src/tui/app.ts#L43-L46)
 
 ## 一屏读懂界面布局
 
-TinyCode 运行在终端的全屏模式（alt-screen）下，整个界面由上下两块组成：上方是可以滚动的对话记录区（transcript），下方固定堆叠着三行结构——忙碌指示器、输入框和状态栏。输入框获得焦点时边框呈亮蓝色，失焦时变灰，这是判断"键盘当前控制谁"的最直观信号。Sources: [app.ts](src/tui/app.ts#L48-L106)
+LiziCode 运行在终端的全屏模式（alt-screen）下，整个界面由上下两块组成：上方是可以滚动的对话记录区（transcript），下方固定堆叠着三行结构——忙碌指示器、输入框和状态栏。输入框获得焦点时边框呈亮蓝色，失焦时变灰，这是判断"键盘当前控制谁"的最直观信号。Sources: [app.ts](src/tui/app.ts#L48-L106)
 
 ```mermaid
 flowchart TB
@@ -92,7 +92,7 @@ Sources: [app.ts](src/tui/app.ts#L240-L265)
 | `/agents` | 无 | 显示子代理并发状态与各报告条目 |
 | `/compact` | 无 | 立即压缩旧对话轮次以释放上下文空间 |
 | `/status` | 无 | 输出项目根目录、模型、token 估算、权限模式、已注册工具等全景诊断 |
-| `/exit` | 无 | 退出 TinyCode（显示 "Bye."） |
+| `/exit` | 无 | 退出 LiziCode（显示 "Bye."） |
 
 Sources: [slash.ts](src/tui/slash.ts#L28-L41)、[slash.ts](src/tui/slash.ts#L44-L156)
 
@@ -117,7 +117,7 @@ Sources: [slash.ts](src/tui/slash.ts#L28-L41)、[slash.ts](src/tui/slash.ts#L44-
 底部状态栏是一条动态拼装的信息带，学会读它就能对系统状态一目了然：
 
 ```
-● working · anthropic/claude-sonnet-4 tinycode · ctx ~12.3k · SUB-AGENTS 2/3 RUNNING · session abcdef12
+● working · anthropic/claude-sonnet-4 lizicode · ctx ~12.3k · SUB-AGENTS 2/3 RUNNING · session abcdef12
 ```
 
 各段含义：`● ready`（绿）表示空闲、`● working`（黄）表示模型工作中；模型名后跟项目根目录的**最后一级路径名**（避免长路径折行）；`ctx ~12.3k` 是当前上下文的 token 估算值，超过一千自动格式化为 k 单位；子代理段只在有代理运行时出现，`n/m` 表示运行数与并发上限 3；最后的会话段显示会话 ID 前 8 位。Sources: [status-bar.ts](src/tui/status-bar.ts#L16-L39)

@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import fs from "node:fs";
 import { buildHarnessFromCli, printHelp, printVersion, reportError } from "./commands.js";
 import { ModelNotConfiguredError } from "../model/registry.js";
@@ -12,7 +13,7 @@ async function main(): Promise<number> {
     args = parseArgs(process.argv.slice(2));
   } catch (error) {
     if (error instanceof CliArgsError) {
-      process.stderr.write(`tinycode: ${error.message}\nRun \`tinycode --help\` for usage.\n`);
+      process.stderr.write(`lizicode: ${error.message}\nRun \`lizicode --help\` for usage.\n`);
       return 2;
     }
     throw error;
@@ -29,7 +30,7 @@ async function main(): Promise<number> {
 
   const cwd = process.cwd();
   if (!fs.existsSync(cwd)) {
-    process.stderr.write(`tinycode: working directory does not exist: ${cwd}\n`);
+    process.stderr.write(`lizicode: working directory does not exist: ${cwd}\n`);
     return 2;
   }
 
@@ -38,6 +39,7 @@ async function main(): Promise<number> {
   }
 
   // One-shot non-interactive mode.
+  // 一次性非交互模式。
   if (args.prompt !== undefined) {
     return runPrintMode(cwd, args.prompt, args);
   }
@@ -45,6 +47,9 @@ async function main(): Promise<number> {
   // Interactive TUI — always owns a session (new or attached).
   // No provider key configured? Launch anyway in mock mode and onboard
   // inside the UI instead of refusing to start.
+  // 交互式 TUI——总是持有一个 session（新建或挂载）。
+  // 没配置 provider key？仍以 mock 模式启动并在 UI 内做引导，
+  // 而不是直接拒绝启动。
   try {
     const session: SessionOption = resolveInteractiveSession(args, cwd);
     let onboardingNotice: string | undefined;
@@ -79,6 +84,8 @@ async function main(): Promise<number> {
     });
     // Real terminals with ISIG deliver Ctrl+C as SIGINT; route it through the
     // same interrupt logic as the in-app keybinding.
+    // 开启 ISIG 的真实终端会把 Ctrl+C 以 SIGINT 的形式送达；
+    // 将其路由到与应用内 keybinding 相同的中断处理逻辑。
     const onSigint = () => app.handleInterrupt();
     process.on("SIGINT", onSigint);
     try {
@@ -93,7 +100,10 @@ async function main(): Promise<number> {
   }
 }
 
-/** -p mode: run one prompt headlessly and print the final answer. */
+/**
+ * -p mode: run one prompt headlessly and print the final answer.
+ * -p 模式：以无头方式执行一条 prompt 并打印最终答案。
+ */
 async function runPrintMode(
   cwd: string,
   prompt: string,
@@ -102,6 +112,8 @@ async function runPrintMode(
   try {
     // Headless runs persist only when explicitly resuming; ASK verdicts deny
     // because there is no dialog — auto-approval requires an explicit opt-in.
+    // 无头运行仅在显式恢复 session 时才持久化；由于没有对话框，
+    // ASK 判定会被拒绝——自动批准需要显式开启。
     const session: SessionOption | undefined = args.continueLast
       ? resolveInteractiveSession(args, cwd)
       : args.sessionId
@@ -146,7 +158,10 @@ function extractFinalText(messages: readonly AgentMessage[]): string {
   return "";
 }
 
-/** --list-models: show models whose providers have credentials configured. */
+/**
+ * --list-models: show models whose providers have credentials configured.
+ * --list-models：显示其 provider 已配置凭据的模型。
+ */
 async function listModels(cwd: string): Promise<number> {
   try {
     const harness = await buildHarnessFromCli({ cwd, mock: false });
@@ -154,7 +169,7 @@ async function listModels(cwd: string): Promise<number> {
     await harness.shutdown();
     if (available.length === 0) {
       process.stdout.write(
-        "No models with configured auth found.\nSet ANTHROPIC_API_KEY / OPENAI_API_KEY / ... or use TINYCODE_MODEL=mock.\n",
+        "No models with configured auth found.\nSet ANTHROPIC_API_KEY / OPENAI_API_KEY / ... or use LIZICODE_MODEL=mock.\n",
       );
       return 1;
     }

@@ -2,19 +2,27 @@ import fs from "node:fs";
 import path from "node:path";
 
 /**
- * Skills are folders under `.tinycode/skills/<name>/SKILL.md`.
+ * Skills are folders under `.lizicode/skills/<name>/SKILL.md`.
  * Frontmatter carries `name` and `description`; the markdown body holds the
  * full instructions loaded on demand (progressive disclosure).
+ * 技能是位于 `.lizicode/skills/<name>/SKILL.md` 的文件夹。frontmatter 携带
+ * `name` 和 `description`；markdown 正文保存按需加载的完整指令（渐进式披露）。
  */
 export interface Skill {
   name: string;
   description: string;
   path: string;
-  /** Markdown body after frontmatter. */
+  /**
+   * Markdown body after frontmatter.
+   * frontmatter 之后的 markdown 正文。
+   */
   body: string;
 }
 
-/** Parse a leading `---` frontmatter block of `key: value` lines. */
+/**
+ * Parse a leading `---` frontmatter block of `key: value` lines.
+ * 解析开头的 `---` frontmatter 块，内容为 `key: value` 行。
+ */
 export function parseFrontmatter(raw: string): { meta: Record<string, string>; body: string } {
   const match = /^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/.exec(raw);
   if (!match) return { meta: {}, body: raw };
@@ -46,7 +54,10 @@ export function loadSkillFile(skillFile: string): Skill | undefined {
   };
 }
 
-/** Discover skills in one root directory (non-recursive: <root>/<skill>/SKILL.md). */
+/**
+ * Discover skills in one root directory (non-recursive: <root>/<skill>/SKILL.md).
+ * 在一个根目录中发现技能（非递归：<root>/<skill>/SKILL.md）。
+ */
 export function discoverSkills(root: string): Skill[] {
   const skills: Skill[] = [];
   let entries;

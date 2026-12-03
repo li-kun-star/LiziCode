@@ -76,15 +76,15 @@ async function waitFor(probe: () => boolean, timeoutMs: number, label: string): 
 function makeEnv(home: string, stripProviderKeys = false): Record<string, string> {
   const env: Record<string, string> = {
     ...process.env,
-    TINYCODE_MODEL: "mock",
-    TINYCODE_HOME: home,
+    LIZICODE_MODEL: "mock",
+    LIZICODE_HOME: home,
     TERM: "xterm-256color",
   } as Record<string, string>;
   if (stripProviderKeys) {
     for (const key of Object.keys(env)) {
       if (/API_KEY$|_TOKEN$/.test(key)) delete env[key];
     }
-    delete env.TINYCODE_MODEL; // let resolution fail so onboarding kicks in
+    delete env.LIZICODE_MODEL; // let resolution fail so onboarding kicks in
   }
   return env;
 }
@@ -97,7 +97,7 @@ describe.skipIf(!canRunPty)("interactive TUI PTY smoke", () => {
 
     const session = await spawnTui(makeEnv(home), workdir);
     try {
-      await waitFor(() => stripAnsi(session.output()).includes("TinyCode v1.0"), 20_000, "startup banner");
+      await waitFor(() => stripAnsi(session.output()).includes("LiziCode v1.0"), 20_000, "startup banner");
 
       // Write text first, then Enter once the editor has rendered it:
       // bracketed-paste mode treats one combined write as a paste insertion,
@@ -111,7 +111,7 @@ describe.skipIf(!canRunPty)("interactive TUI PTY smoke", () => {
       session.term.write("\r");
 
       await waitFor(
-        () => stripAnsi(session.output()).includes("TinyCode mock model"),
+        () => stripAnsi(session.output()).includes("LiziCode mock model"),
         30_000,
         "mock model response",
       );
@@ -155,14 +155,14 @@ describe.skipIf(!canRunPty)("interactive TUI PTY smoke", () => {
 
     const session = await spawnTui(makeEnv(home, true), workdir);
     try {
-      await waitFor(() => stripAnsi(session.output()).includes("TinyCode v1.0"), 20_000, "startup banner");
+      await waitFor(() => stripAnsi(session.output()).includes("LiziCode v1.0"), 20_000, "startup banner");
       await waitFor(
         () => stripAnsi(session.output()).includes("Setup required"),
         10_000,
         "onboarding setup panel",
       );
       await waitFor(
-        () => stripAnsi(session.output()).includes("mock/tinycode-mock"),
+        () => stripAnsi(session.output()).includes("mock/lizicode-mock"),
         5_000,
         "status bar shows mock model",
       );
@@ -172,7 +172,7 @@ describe.skipIf(!canRunPty)("interactive TUI PTY smoke", () => {
       await waitFor(() => stripAnsi(session.output()).includes("hi"), 5_000, "input echoed");
       session.term.write("\r");
       await waitFor(
-        () => stripAnsi(session.output()).includes("TinyCode mock model"),
+        () => stripAnsi(session.output()).includes("LiziCode mock model"),
         30_000,
         "mock reply",
       );
@@ -199,7 +199,7 @@ describe.skipIf(!canRunPty)("interactive TUI PTY smoke", () => {
 
     const session = await spawnTui(makeEnv(home), workdir);
     try {
-      await waitFor(() => stripAnsi(session.output()).includes("TinyCode v1.0"), 20_000, "startup banner");
+      await waitFor(() => stripAnsi(session.output()).includes("LiziCode v1.0"), 20_000, "startup banner");
 
       // ISIG terminals deliver Ctrl+C as SIGINT; exercise that exact path.
       session.term.kill("SIGINT");

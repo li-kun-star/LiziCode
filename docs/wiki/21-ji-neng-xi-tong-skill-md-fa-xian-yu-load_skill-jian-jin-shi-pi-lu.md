@@ -1,8 +1,8 @@
-技能系统是 TinyCode 扩展机制的第一个支柱：项目维护者将领域指令写成 `.tinycode/skills/<name>/SKILL.md` 文件，系统在启动时扫描这些文件，但只把每个技能的**名称与描述**（各占一行）注入系统提示词；完整的 Markdown 指令正文则在模型通过 `load_skill` 工具显式调用时才进入上下文。本文剖析这一"渐进式披露"设计的完整实现——文件解析、双层发现、注册表管理、工具封装与装配链路。
+技能系统是 LiziCode 扩展机制的第一个支柱：项目维护者将领域指令写成 `.lizicode/skills/<name>/SKILL.md` 文件，系统在启动时扫描这些文件，但只把每个技能的**名称与描述**（各占一行）注入系统提示词；完整的 Markdown 指令正文则在模型通过 `load_skill` 工具显式调用时才进入上下文。本文剖析这一"渐进式披露"设计的完整实现——文件解析、双层发现、注册表管理、工具封装与装配链路。
 
 ## 设计动机：为什么需要渐进式披露
 
-如果把所有技能的完整正文都塞进系统提示词，上下文成本会随技能数量和正文长度线性膨胀，而其中大部分内容对当前任务毫无用处。TinyCode 的解法是把"知道有哪些技能"与"知道技能内容是什么"拆成两个阶段：
+如果把所有技能的完整正文都塞进系统提示词，上下文成本会随技能数量和正文长度线性膨胀，而其中大部分内容对当前任务毫无用处。LiziCode 的解法是把"知道有哪些技能"与"知道技能内容是什么"拆成两个阶段：
 
 ```mermaid
 sequenceDiagram
@@ -55,26 +55,26 @@ When asked to review code:
 ...
 ```
 
-Sources: [loader.ts](src/skills/loader.ts#L9-L15)、[loader.ts](src/skills/loader.ts#L17-L30)、[loader.ts](src/skills/loader.ts#L32-L47)、[loader.ts](src/skills/loader.ts#L49-L64)、[SKILL.md](fixtures/sample-project/.tinycode/skills/code-review/SKILL.md#L1-L7)
+Sources: [loader.ts](src/skills/loader.ts#L9-L15)、[loader.ts](src/skills/loader.ts#L17-L30)、[loader.ts](src/skills/loader.ts#L32-L47)、[loader.ts](src/skills/loader.ts#L49-L64)、[SKILL.md](fixtures/sample-project/.lizicode/skills/code-review/SKILL.md#L1-L7)
 
 ## 双层发现机制与项目优先级
 
-`SkillRegistry.discover(projectRoot)` 从两个根目录收集技能：用户级的 `~/.tinycode/skills` 与项目级的 `<projectRoot>/.tinycode/skills`。合并语义依赖 JavaScript 对象展开的顺序——用户技能先入 `Map`，项目技能后入并覆盖同名键，因此**项目级定义总是胜出**：
+`SkillRegistry.discover(projectRoot)` 从两个根目录收集技能：用户级的 `~/.lizicode/skills` 与项目级的 `<projectRoot>/.lizicode/skills`。合并语义依赖 JavaScript 对象展开的顺序——用户技能先入 `Map`，项目技能后入并覆盖同名键，因此**项目级定义总是胜出**：
 
 ```mermaid
 flowchart LR
-    A["~/.tinycode/skills<br/>用户级全局技能"] --> C{"Map 合并<br/>同名键后者覆盖"}
-    B["&lt;project&gt;/.tinycode/skills<br/>项目级技能"] --> C
+    A["~/.lizicode/skills<br/>用户级全局技能"] --> C{"Map 合并<br/>同名键后者覆盖"}
+    B["&lt;project&gt;/.lizicode/skills<br/>项目级技能"] --> C
     C --> D["skills Map<br/>项目优先"]
     D --> E["summary() → 系统提示词索引"]
     D --> F["get(name) ← load_skill 工具"]
 ```
 
-注意 `discover` 开头会先 `this.skills.clear()`——每次调用都是全量重建而非增量累积，保证了重复调用（例如测试或未来热重载场景）不会产生幽灵条目。CLI 帮助文本也将 `.tinycode/skills/*/SKILL.md` 作为公开契约列出，说明这是面向用户的稳定约定而非内部实现细节。
+注意 `discover` 开头会先 `this.skills.clear()`——每次调用都是全量重建而非增量累积，保证了重复调用（例如测试或未来热重载场景）不会产生幽灵条目。CLI 帮助文本也将 `.lizicode/skills/*/SKILL.md` 作为公开契约列出，说明这是面向用户的稳定约定而非内部实现细节。
 
 | 维度 | 用户级目录 | 项目级目录 |
 |------|-----------|-----------|
-| 路径 | `~/.tinycode/skills` | `<projectRoot>/.tinycode/skills` |
+| 路径 | `~/.lizicode/skills` | `<projectRoot>/.lizicode/skills` |
 | 典型用途 | 个人通用工作流 | 团队共享的领域指令（随仓库提交） |
 | 冲突时优先级 | 低（先插入） | 高（后插入覆盖） |
 
@@ -93,13 +93,13 @@ Sources: [registry.ts](src/skills/registry.ts#L42-L53)、[registry.ts](src/skill
 
 ## 装配链路：从 bootstrap 到系统提示词
 
-技能系统的接线发生在 `bootstrap.ts` 的三个位置，且顺序经过刻意安排——工具注册必须先于提示词构建吗？实际上两者互不依赖，真正的约束是**两者都必须在 `TinyCodeRuntime` 构造之前完成**：
+技能系统的接线发生在 `bootstrap.ts` 的三个位置，且顺序经过刻意安排——工具注册必须先于提示词构建吗？实际上两者互不依赖，真正的约束是**两者都必须在 `LiziCodeRuntime` 构造之前完成**：
 
 ```mermaid
 flowchart TD
     S1["new SkillRegistry()<br/>skills.discover(projectRoot)<br/>bootstrap L100-102"] --> S2["tools.register(createLoadSkillTool(skills))<br/>bootstrap L128"]
     S1 --> S3["buildSystemPrompt({... skills: skills.summary()})<br/>bootstrap L155-162"]
-    S2 --> S4["new TinyCodeRuntime({... tools ...})"]
+    S2 --> S4["new LiziCodeRuntime({... tools ...})"]
     S3 --> S4
     S4 --> H["harness.skills 暴露给 CLI/TUI 层"]
 ```

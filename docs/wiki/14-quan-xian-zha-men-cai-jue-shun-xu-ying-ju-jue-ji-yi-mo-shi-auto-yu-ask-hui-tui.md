@@ -1,4 +1,4 @@
-任何一次工具调用在真正执行之前，都要穿过一道统一的权限闸门——`PermissionManager.check()`。这个方法虽然只有四十余行，却编码了 TinyCode 整个安全策略的优先级次序：静态规则先于一切交互，硬拒绝先于一切放行路径，记忆模式先于模式开关，模式开关先于人工弹窗，而弹窗缺席时宁可拒绝也不崩溃。本页解剖这条裁决链的每一层，说明为什么"rm -rf /"在任何配置下都绝无生还可能，而"npm install foo"的命运则取决于记忆、模式与人三者的先后发言权。
+任何一次工具调用在真正执行之前，都要穿过一道统一的权限闸门——`PermissionManager.check()`。这个方法虽然只有四十余行，却编码了 LiziCode 整个安全策略的优先级次序：静态规则先于一切交互，硬拒绝先于一切放行路径，记忆模式先于模式开关，模式开关先于人工弹窗，而弹窗缺席时宁可拒绝也不崩溃。本页解剖这条裁决链的每一层，说明为什么"rm -rf /"在任何配置下都绝无生还可能，而"npm install foo"的命运则取决于记忆、模式与人三者的先后发言权。
 
 ## 裁决流水线总览
 
@@ -51,7 +51,7 @@ Sources: [manager.ts](src/permissions/manager.ts#L37-L80), [manager.ts](src/perm
 
 ## 第四站：auto 模式与 ASK 回退的安全失败
 
-记忆未命中时，裁决权移交给模式开关。`auto` 模式下所有 `ask` 裁决自动放行，理由字符串保留上游规则的原因作为审计线索：`auto-approved (${verdict.reason})`。该模式的存在场景被注释明确定为测试与 CI（经由 `TINYCODE_PERMISSION_MODE=auto`），配置加载器只接受字面量 `ask` 或 `auto` 作为环境变量值，其余值被静默忽略而不污染配置。
+记忆未命中时，裁决权移交给模式开关。`auto` 模式下所有 `ask` 裁决自动放行，理由字符串保留上游规则的原因作为审计线索：`auto-approved (${verdict.reason})`。该模式的存在场景被注释明确定为测试与 CI（经由 `LIZICODE_PERMISSION_MODE=auto`），配置加载器只接受字面量 `ask` 或 `auto` 作为环境变量值，其余值被静默忽略而不污染配置。
 
 `ask` 模式下的行为则取决于宿主是否注入了提示回调，这里藏着整个设计中最重要的一条防御性决策：**回调缺失时拒绝而非崩溃**。一次性无头模式正是依赖这一语义——`runPrintMode` 强制 `permissionMode ?? "ask"` 且从不注入 prompt 回调，于是所有 `ask` 裁决统一落地为 `no permission prompt available: ...` 的拒绝，模型收到工具错误但进程安然完成。E2E 加固测试验证了完整的因果链：无头模式下 `npm install left-pad` 被拒且工作区中确实没有产生 node_modules 目录；而显式传入 `--permission-mode auto` 可恢复自动化；同时 `mkfs.ext4 /dev/sda` 即使在显式 auto 下端到端仍被拒绝。即便回调存在，其执行若抛出异常也被捕获并转化为 `permission prompt failed` 拒绝——任何一条通往执行的路径都要求明确的肯定答复。
 

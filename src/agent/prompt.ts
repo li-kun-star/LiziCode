@@ -9,6 +9,9 @@ export interface SkillSummaryView {
  * Kept deliberately short: deterministic rules (permissions, boundaries,
  * truncation) live in the harness, not in the prompt. Project memory and the
  * skill index are appended as context sections.
+ * system prompt 构建器。
+ * 刻意保持简短：确定性规则（权限、边界、截断）放在 harness 中，而非 prompt 里。
+ * 项目记忆和 skill 索引作为上下文段落追加在后面。
  */
 export function buildSystemPrompt(input: {
   projectRoot: string;
@@ -19,7 +22,7 @@ export function buildSystemPrompt(input: {
   const sections: string[] = [];
 
   sections.push(
-    `You are TinyCode, a coding agent working inside the project at ${input.projectRoot}.`,
+    `You are LiziCode, a coding agent working inside the project at ${input.projectRoot}.`,
     "",
     "## Working principles",
     "- Understand before you change: read the relevant files and search the code first.",
@@ -44,7 +47,7 @@ export function buildSystemPrompt(input: {
   if (input.memory && input.memory.trim().length > 0) {
     sections.push(
       "",
-      "## Project memory (TINY.md)",
+      "## Project memory (LIZI.md)",
       "The following instructions come from the project maintainers:",
       "",
       input.memory.trim(),

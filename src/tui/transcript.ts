@@ -11,6 +11,12 @@ import { formatToolResultLines, formatToolStart } from "./tool-view.js";
  * Streaming strategy: while a message is in progress it is a plain Text
  * component (cheap per-update); on completion it is replaced by a Markdown
  * render.
+ *
+ * TranscriptView 负责渲染对话内容：用户消息、流式的 assistant 输出、
+ * 工具调用/结果对、错误以及系统信息行。
+ *
+ * 流式策略：消息进行中使用普通的 Text 组件（每次更新开销小）；
+ * 完成后替换为 Markdown 渲染。
  */
 export class TranscriptView {
   readonly container = new Container();
@@ -97,7 +103,10 @@ function indent(text: string): string {
     .join("\n");
 }
 
-/** Extract the text of tool call blocks from an assistant message. */
+/**
+ * Extract the text of tool call blocks from an assistant message.
+ * 从 assistant 消息中提取工具调用块。
+ */
 export function toolCallsOf(message: unknown): AgentToolCall[] {
   if (typeof message !== "object" || message === null || !("content" in message)) return [];
   const content = (message as { content: unknown }).content;

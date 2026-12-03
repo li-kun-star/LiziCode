@@ -1,16 +1,16 @@
-本页解释 TinyCode 如何控制进入模型上下文的工具结果体积——这是上下文工程的第一道闸门。核心设计是一个双层结构：工具执行时先做**流式捕获上限**保护进程内存，随后由 `ContextManager` 在 `afterToolCall` 钩子里对超大结果做**头尾保留截断**，并把完整输出归档为磁盘上的工件文件供人事后查阅。截断发生在会话持久化之前，因此会话文件里存的是精简后的文本，工件是唯一的完整副本。本页聚焦单条结果的尺寸控制；整个会话级的 token 预算与自动压缩由下一页承接。
+本页解释 LiziCode 如何控制进入模型上下文的工具结果体积——这是上下文工程的第一道闸门。核心设计是一个双层结构：工具执行时先做**流式捕获上限**保护进程内存，随后由 `ContextManager` 在 `afterToolCall` 钩子里对超大结果做**头尾保留截断**，并把完整输出归档为磁盘上的工件文件供人事后查阅。截断发生在会话持久化之前，因此会话文件里存的是精简后的文本，工件是唯一的完整副本。本页聚焦单条结果的尺寸控制；整个会话级的 token 预算与自动压缩由下一页承接。
 
 Sources: [tool-results.ts](src/context/tool-results.ts#L4-L10), [manager.ts](src/context/manager.ts#L15-L22)
 
 ## 设计动机：日志的信息分布决定截断形态
 
-从第一性原理出发，构建与测试类日志的信息密度并非均匀分布：开头通常是命令回显、环境与配置信息，结尾聚集着错误摘要、失败用例列表与退出码，中间则是大量重复的进度输出。"只保留头部"的传统做法会恰好丢掉最有诊断价值的尾部错误。TinyCode 因此选择**中段截断**——头部与尾部各留一半预算，被丢弃的字符数以显式标记 `[… N characters truncated …]` 写回文本，让模型明确知道中间存在空洞而不是凭空补全。同时，任何被丢弃的内容都不真正消失：完整输出被写入工件文件，并在转录文本末尾追加一行指向该文件的路径，模型和用户都能按需取回全量数据。
+从第一性原理出发，构建与测试类日志的信息密度并非均匀分布：开头通常是命令回显、环境与配置信息，结尾聚集着错误摘要、失败用例列表与退出码，中间则是大量重复的进度输出。"只保留头部"的传统做法会恰好丢掉最有诊断价值的尾部错误。LiziCode 因此选择**中段截断**——头部与尾部各留一半预算，被丢弃的字符数以显式标记 `[… N characters truncated …]` 写回文本，让模型明确知道中间存在空洞而不是凭空补全。同时，任何被丢弃的内容都不真正消失：完整输出被写入工件文件，并在转录文本末尾追加一行指向该文件的路径，模型和用户都能按需取回全量数据。
 
 Sources: [bash.ts](src/tools/bash.ts#L28-L31), [tool-results.ts](src/context/tool-results.ts#L17-L26), [README.md](README.md#L122-L123)
 
 ## 双层防线：内存防线与上下文防线
 
-尺寸控制分布在两个独立的关注点上。**第一层在工具内部**：bash 工具的 `Capture` 类在子进程流式输出过程中维持每流 100,000 字符的捕获上限，目的是防止长时间运行的构建进程把 Node 进程内存撑爆——这与模型上下文无关，即使最终不进上下文也必须设防。**第二层在运行时策略层**：Pi 代理循环每执行完一次工具调用就会触发 `afterToolCall` 钩子，TinyCodeRuntime 把它委托给 `ContextManager.handleAfterToolCall`，后者以 `maxToolResultChars`（默认 30,000 字符）为预算做头尾截断并归档工件。下图展示了从子进程流到会话落盘的完整数据通路：
+尺寸控制分布在两个独立的关注点上。**第一层在工具内部**：bash 工具的 `Capture` 类在子进程流式输出过程中维持每流 100,000 字符的捕获上限，目的是防止长时间运行的构建进程把 Node 进程内存撑爆——这与模型上下文无关，即使最终不进上下文也必须设防。**第二层在运行时策略层**：Pi 代理循环每执行完一次工具调用就会触发 `afterToolCall` 钩子，LiziCodeRuntime 把它委托给 `ContextManager.handleAfterToolCall`，后者以 `maxToolResultChars`（默认 30,000 字符）为预算做头尾截断并归档工件。下图展示了从子进程流到会话落盘的完整数据通路：
 
 ```mermaid
 flowchart TB
@@ -33,7 +33,7 @@ flowchart TB
     MSG --> CTX["下一次 LLM 请求上下文"]
 ```
 
-这条流水线的顺序有一个重要推论：Pi 循环在发出 `message_end` 事件之前就已应用 `afterToolCall` 的覆写结果，而 TinyCodeRuntime 的订阅者正是在 `message_end` 时调用 `session.record` 落盘——所以会话文件里永远只有截断后的文本，完整输出的恢复路径只有工件文件一条。
+这条流水线的顺序有一个重要推论：Pi 循环在发出 `message_end` 事件之前就已应用 `afterToolCall` 的覆写结果，而 LiziCodeRuntime 的订阅者正是在 `message_end` 时调用 `session.record` 落盘——所以会话文件里永远只有截断后的文本，完整输出的恢复路径只有工件文件一条。
 
 Sources: [bash.ts](src/tools/bash.ts#L6), [runtime.ts](src/agent/runtime.ts#L54), [runtime.ts](src/agent/runtime.ts#L57-L64), [bootstrap.ts](src/bootstrap.ts#L89-L98), [ARCHITECTURE.md](ARCHITECTURE.md#L95-L107)
 
@@ -82,7 +82,7 @@ Sources: [tool-results.ts](src/context/tool-results.ts#L17-L26), [tests/context.
 
 ## 工件归档：saveArtifact 与行内指针
 
-工件命名采用 `<ISO 时间戳>-<工具名>.txt` 格式：时间戳中的冒号与点号统一替换为连字符以兼容跨平台文件名（Windows 不允许文件名含冒号）；工具名经过 `[^\w.-]` 白名单清洗，非法字符一律替换为下划线。存储位置由 `path.join(sessionsDir(), "artifacts")` 决定，展开后即 `$TINYCODE_HOME`（默认 `~/.tinycode`）下的 `sessions/artifacts/`——注意这是**全局共享目录**而非按会话隔离，所有会话的工件混排在一起，靠时间戳前缀天然排序。目录通过 `mkdirSync(recursive)` 惰性创建，首次归档时才落地。归档成功后，截断文本尾部追加的 `[full output saved to <绝对路径>]` 同时服务于两类读者：模型可以据此在同一场对话中用后续工具调用读取完整输出，用户也可以直接打开文件核查。
+工件命名采用 `<ISO 时间戳>-<工具名>.txt` 格式：时间戳中的冒号与点号统一替换为连字符以兼容跨平台文件名（Windows 不允许文件名含冒号）；工具名经过 `[^\w.-]` 白名单清洗，非法字符一律替换为下划线。存储位置由 `path.join(sessionsDir(), "artifacts")` 决定，展开后即 `$LIZICODE_HOME`（默认 `~/.lizicode`）下的 `sessions/artifacts/`——注意这是**全局共享目录**而非按会话隔离，所有会话的工件混排在一起，靠时间戳前缀天然排序。目录通过 `mkdirSync(recursive)` 惰性创建，首次归档时才落地。归档成功后，截断文本尾部追加的 `[full output saved to <绝对路径>]` 同时服务于两类读者：模型可以据此在同一场对话中用后续工具调用读取完整输出，用户也可以直接打开文件核查。
 
 Sources: [tool-results.ts](src/context/tool-results.ts#L28-L36), [manager.ts](src/context/manager.ts#L52-L56), [bootstrap.ts](src/bootstrap.ts#L97), [loader.ts](src/config/loader.ts#L10-L16)
 
@@ -98,7 +98,7 @@ Sources: [schema.ts](src/config/schema.ts#L23-L32), [bootstrap.ts](src/bootstrap
 
 ## 尺寸控制的三种模式对比
 
-把视野放宽到整个工具体系，TinyCode 实际上并存三种尺寸控制模式，它们作用在不同环节、服务不同目标。理解它们的分工有助于回答"为什么我的输出在这一层被剪掉了"这类问题：
+把视野放宽到整个工具体系，LiziCode 实际上并存三种尺寸控制模式，它们作用在不同环节、服务不同目标。理解它们的分工有助于回答"为什么我的输出在这一层被剪掉了"这类问题：
 
 | 模式 | 代表实现 | 作用位置 | 信息损失 | 设计目标 |
 | --- | --- | --- | --- | --- |
@@ -126,7 +126,7 @@ Sources: [tests/context.test.ts](tests/context.test.ts#L38-L64), [tests/context.
 
 工具结果截断策略的本质是一次**信息论取舍**：用可预期的中间内容损耗换取确定性的上下文预算上界，再用零成本的磁盘归档把损耗降为名义值。两层防线各司其职——工具层守住内存，策略层守住上下文，工件目录守住真相。理解了单条结果的控制之后，自然的下一步是会话级的视角：当所有结果都在预算内、累积体积依然超标时会发生什么？这由 Token 预算与自动压缩接管；而截断文本如何随 `message_end` 事件落入 JSONL 文件，则在会话持久化设计中详述。
 
-- 想了解 `afterToolCall` 与其他四个钩子的完整协作关系，请阅读 [TinyCodeRuntime 解剖：五个策略钩子接入 Pi 代理循环](8-tinycoderuntime-jie-pou-wu-ge-ce-lue-gou-zi-jie-ru-pi-dai-li-xun-huan)
+- 想了解 `afterToolCall` 与其他四个钩子的完整协作关系，请阅读 [LiziCodeRuntime 解剖：五个策略钩子接入 Pi 代理循环](8-lizicoderuntime-jie-pou-wu-ge-ce-lue-gou-zi-jie-ru-pi-dai-li-xun-huan)
 - 想看工具调用从流式响应到结果定稿的全流程，请阅读 [代理循环与工具执行流水线：从流式响应到结果落盘](9-dai-li-xun-huan-yu-gong-ju-zhi-xing-liu-shui-xian-cong-liu-shi-xiang-ying-dao-jie-guo-luo-pan)
 - 各内置工具的参数级行为契约（含 `read` 的分页语义）见 [七大内置工具详解：read/edit/bash 等的行为契约](10-qi-da-nei-zhi-gong-ju-xiang-jie-read-edit-bash-deng-de-xing-wei-qi-yue)
 - 会话级预算与摘要压缩是本页的自然续篇：[Token 预算与自动压缩：会话摘要生成与保护窗口](18-token-yu-suan-yu-zi-dong-ya-suo-hui-hua-zhai-yao-sheng-cheng-yu-bao-hu-chuang-kou)

@@ -6,6 +6,8 @@ import type { SessionSummary } from "./types.js";
 /**
  * SessionManager binds storage to the live conversation: it records finalized
  * messages and can rebuild an agent transcript from a previous session file.
+ * SessionManager 将存储绑定到当前对话：记录已最终确定的消息，
+ * 并能从先前的会话文件重建 agent 的对话记录。
  */
 export class SessionManager {
   readonly storage: SessionStorage;
@@ -21,7 +23,10 @@ export class SessionManager {
     return this.currentId;
   }
 
-  /** Start a fresh session file. */
+  /**
+   * Start a fresh session file.
+   * 开启一个全新的会话文件。
+   */
   start(cwd: string, model: string): string {
     this.currentId = uuidv7();
     const createdAt = new Date().toISOString();
@@ -36,6 +41,10 @@ export class SessionManager {
    * The file is left untouched — attach is read-only. Rewriting the header
    * plus full history here would risk truncating the session if the process
    * died between truncate and re-append; the stored header stays canonical.
+   *
+   * 附加到已存在的会话（供 --continue / --session / /resume 使用）。
+   * 文件保持不动——attach 是只读的。若在此处重写头部和完整历史，
+   * 进程在截断与重新追加之间崩溃会有丢失会话的风险；存储的头部保持权威。
    */
   attach(id: string, _cwd: string, _model: string): { messages: AgentMessage[] } {
     const loaded = this.storage.load(id);
@@ -54,6 +63,7 @@ export class SessionManager {
     if (!this.meta.titleSet && message.role === "user") {
       const text = extractUserText(message);
       // Persist a human-readable title once the first real prompt arrives.
+      // 在第一条真实用户提示到达时，持久化一个人类可读的标题。
       if (!text) {
         this.storage.appendMessage(this.currentId, message);
         return;
@@ -70,12 +80,14 @@ export class SessionManager {
         this.meta.titleSet = true;
       } catch {
         // fall through: title stays in-memory only
+        // 继续执行：标题仅保留在内存中
       }
     }
     try {
       this.storage.appendMessage(this.currentId, message);
     } catch {
       // Persistence must never crash the live session.
+      // 持久化绝不能导致当前会话崩溃。
     }
   }
 
@@ -88,7 +100,10 @@ export class SessionManager {
   }
 }
 
-/** User prompts arrive as plain strings or text-block arrays (pi normalization). */
+/**
+ * User prompts arrive as plain strings or text-block arrays (pi normalization).
+ * 用户提示以纯字符串或文本块数组的形式到达（pi 规范化）。
+ */
 function extractUserText(message: AgentMessage): string | undefined {
   if (!("content" in message)) return undefined;
   const content = (message as { content: unknown }).content;

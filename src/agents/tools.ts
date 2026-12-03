@@ -5,6 +5,8 @@ import { statusLabel, type SubAgentManager } from "./manager.js";
 /**
  * Root-agent tools for supervising read-only workers.
  * Workers themselves never receive these tools, so recursion is impossible.
+ * 供 root agent 监督只读 worker 的工具。
+ * worker 自身永远不会拿到这些工具，因此不可能发生递归。
  */
 export function createSubAgentTools(manager: SubAgentManager): AgentTool[] {
   const spawnSchema = Type.Object({

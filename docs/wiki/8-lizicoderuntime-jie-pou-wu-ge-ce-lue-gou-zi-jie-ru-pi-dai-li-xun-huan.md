@@ -1,18 +1,18 @@
-本页解剖 `src/agent/runtime.ts`——一个仅 103 行的装配类。它的全部价值在于：把 TinyCode 的五项 harness 策略（模型传输、权限闸门、结果截断、自动压缩、会话落盘）通过 Pi `Agent` 暴露的五个扩展点注入代理循环，而完全不触碰循环本身的控制流。我们将逐一验证每个钩子的接线方式、调用时机与返回契约。
+本页解剖 `src/agent/runtime.ts`——一个仅 103 行的装配类。它的全部价值在于：把 LiziCode 的五项 harness 策略（模型传输、权限闸门、结果截断、自动压缩、会话落盘）通过 Pi `Agent` 暴露的五个扩展点注入代理循环，而完全不触碰循环本身的控制流。我们将逐一验证每个钩子的接线方式、调用时机与返回契约。
 
 ## 为什么只需要一百行：策略与控制流的分离
 
-理解这个文件的前提是一个架构决策：**代理循环的控制流完全归 Pi 所有，TinyCode 只贡献策略**。"何时停止"、"如何解析工具调用"、"如何执行工具"这些逻辑都在 `@earendil-works/pi-agent-core` 的 `agentLoop` 内部实现；TinyCode 对此零侵入、零重写。`ARCHITECTURE.md` 明确陈述了这一边界："What TinyCode adds to the loop is policy, not control flow"。这正是 `TinyCodeRuntime` 能保持百行规模的根因——它不做编排，只做注入。
+理解这个文件的前提是一个架构决策：**代理循环的控制流完全归 Pi 所有，LiziCode 只贡献策略**。"何时停止"、"如何解析工具调用"、"如何执行工具"这些逻辑都在 `@earendil-works/pi-agent-core` 的 `agentLoop` 内部实现；LiziCode 对此零侵入、零重写。`ARCHITECTURE.md` 明确陈述了这一边界："What LiziCode adds to the loop is policy, not control flow"。这正是 `LiziCodeRuntime` 能保持百行规模的根因——它不做编排，只做注入。
 
 Sources: [ARCHITECTURE.md](ARCHITECTURE.md#L32-L61)
 
-Pi 侧的可扩展面由 `AgentOptions` 接口定义，包含 `convertToLlm`、`transformContext`、`beforeToolCall`、`afterToolCall`、`shouldStopAfterTurn`、`prepareNextTurn` 等十余个可选字段。TinyCode 从中挑选了三个函数钩子加一个事件订阅，再配合必填的 `streamFn`，构成五个集成点。未被选用的钩子（如 `shouldStopAfterTurn`）保持默认行为，意味着终止判定、转向排队等机制完全沿用 Pi 语义。
+Pi 侧的可扩展面由 `AgentOptions` 接口定义，包含 `convertToLlm`、`transformContext`、`beforeToolCall`、`afterToolCall`、`shouldStopAfterTurn`、`prepareNextTurn` 等十余个可选字段。LiziCode 从中挑选了三个函数钩子加一个事件订阅，再配合必填的 `streamFn`，构成五个集成点。未被选用的钩子（如 `shouldStopAfterTurn`）保持默认行为，意味着终止判定、转向排队等机制完全沿用 Pi 语义。
 
 Sources: [agent.d.ts](node_modules/@earendil-works/pi-agent-core/dist/agent.d.ts#L5-L25)
 
 ## 构造函数接线：RuntimeOptions 到 AgentOptions 的映射
 
-`RuntimeOptions` 接口声明了装配所需的九个依赖：项目根、系统提示词、模型对象、流式函数、工具注册表、权限管理器、上下文管理器、摘要器和可选的会话管理器。注意这里传入的都是**已构建好的策略对象**而非原始配置——`TinyCodeRuntime` 不负责解析配置或创建子系统，那是 `bootstrapHarness` 的职责（见 [Harness 装配流程](7-harness-zhuang-pei-liu-cheng-bootstrap-ru-he-chuan-lian-quan-bu-zi-xi-tong)）。
+`RuntimeOptions` 接口声明了装配所需的九个依赖：项目根、系统提示词、模型对象、流式函数、工具注册表、权限管理器、上下文管理器、摘要器和可选的会话管理器。注意这里传入的都是**已构建好的策略对象**而非原始配置——`LiziCodeRuntime` 不负责解析配置或创建子系统，那是 `bootstrapHarness` 的职责（见 [Harness 装配流程](7-harness-zhuang-pei-liu-cheng-bootstrap-ru-he-chuan-lian-quan-bu-zi-xi-tong)）。
 
 Sources: [runtime.ts](src/agent/runtime.ts#L16-L26)
 
@@ -32,7 +32,7 @@ Sources: [runtime.ts](src/agent/runtime.ts#L31-L42)
 
 Sources: [ARCHITECTURE.md](ARCHITECTURE.md#L38-L47)、[runtime.ts](src/agent/runtime.ts#L43-L55)
 
-一个诚实的观察：`runtime.ts` 的头注释只列了四条策略（权限、截断、压缩、落盘），因为 `streamFn` 在 TinyCode 视角属于"传输层"而非"策略层"；但 `ARCHITECTURE.md` 的集成点表格把它计入第五行。本页采用后者的口径——对代理循环而言，每一次模型请求都必须经过这个函数，它与四个策略钩子在接入地位上完全等价。
+一个诚实的观察：`runtime.ts` 的头注释只列了四条策略（权限、截断、压缩、落盘），因为 `streamFn` 在 LiziCode 视角属于"传输层"而非"策略层"；但 `ARCHITECTURE.md` 的集成点表格把它计入第五行。本页采用后者的口径——对代理循环而言，每一次模型请求都必须经过这个函数，它与四个策略钩子在接入地位上完全等价。
 
 Sources: [runtime.ts](src/agent/runtime.ts#L8-L15)、[ARCHITECTURE.md](ARCHITECTURE.md#L41-L47)
 
@@ -40,13 +40,13 @@ Sources: [runtime.ts](src/agent/runtime.ts#L8-L15)、[ARCHITECTURE.md](ARCHITECT
 
 ```mermaid
 flowchart TB
-    subgraph TC["TinyCode 自研层（策略）"]
+    subgraph TC["LiziCode 自研层（策略）"]
         MR["ModelRegistry.streamFn<br/>maxTokens 封顶"]
         PM["PermissionManager<br/>allow / deny 裁决"]
         CM["ContextManager<br/>截断 + 自动压缩"]
         SM["SessionManager<br/>JSONL 落盘"]
     end
-    subgraph RT["TinyCodeRuntime · 约 103 行"]
+    subgraph RT["LiziCodeRuntime · 约 103 行"]
         W["new Agent&#123; 五个钩子 &#125;"]
     end
     subgraph PI["Pi Agent Core（控制流）"]
@@ -63,7 +63,7 @@ Sources: [runtime.ts](src/agent/runtime.ts#L28-L65)、[ARCHITECTURE.md](ARCHITEC
 
 ## 钩子一 streamFn：带输出上限的模型传输代理
 
-`streamFn` 是唯一没有"拦截"语义的钩子——它就是循环获取模型响应的通道。TinyCode 交付的不是裸函数，而是 `ModelRegistry` 上的一个包装器：先从请求选项或模型对象中取出期望的 `maxTokens`，若注册表设置了 `outputCap` 则通过 `Math.min` 取更小值，最后转发给底层 `models.streamSimple`。这样每一轮请求都自动带上输出上限，无需修改任何调用方代码。
+`streamFn` 是唯一没有"拦截"语义的钩子——它就是循环获取模型响应的通道。LiziCode 交付的不是裸函数，而是 `ModelRegistry` 上的一个包装器：先从请求选项或模型对象中取出期望的 `maxTokens`，若注册表设置了 `outputCap` 则通过 `Math.min` 取更小值，最后转发给底层 `models.streamSimple`。这样每一轮请求都自动带上输出上限，无需修改任何调用方代码。
 
 Sources: [registry.ts](src/model/registry.ts#L116-L124)
 
@@ -127,7 +127,7 @@ Sources: [context/manager.ts](src/context/manager.ts#L81-L94)
 
 ## 钩子五 subscribe：与 UI 解耦的持久化通道
 
-第五个接入点不走构造函数选项，而是实例方法 `agent.subscribe`。TinyCode 的订阅器只关心一种事件：`message_end`——每当一条消息（用户、助手或工具结果）定稿进入转写，就调用 `session.record(event.message)` 写入 JSONL 文件。这个过滤条件确保只有不可变的历史记录被持久化，流式中间态（`message_update`）不会产生脏数据。
+第五个接入点不走构造函数选项，而是实例方法 `agent.subscribe`。LiziCode 的订阅器只关心一种事件：`message_end`——每当一条消息（用户、助手或工具结果）定稿进入转写，就调用 `session.record(event.message)` 写入 JSONL 文件。这个过滤条件确保只有不可变的历史记录被持久化，流式中间态（`message_update`）不会产生脏数据。
 
 Sources: [runtime.ts](src/agent/runtime.ts#L57-L64)、[types.d.ts](node_modules/@earendil-works/pi-agent-core/dist/types.d.ts#L374-L412)
 
@@ -146,7 +146,7 @@ Sources: [runtime.ts](src/agent/runtime.ts#L25-L26)、[bootstrap.ts](src/bootstr
 ```mermaid
 sequenceDiagram
     participant U as 用户
-    participant R as TinyCodeRuntime
+    participant R as LiziCodeRuntime
     participant A as Pi 代理循环
     participant M as streamFn
     participant P as 权限闸门
@@ -179,13 +179,13 @@ sequenceDiagram
 
 Sources: [agent-loop.js](node_modules/@earendil-works/pi-agent-core/dist/agent-loop.js#L178-L195)、[runtime.ts](src/agent/runtime.ts#L44-L64)
 
-这张图也印证了 ARCHITECTURE.md 的核心论断：循环的骨架（流式 → 校验 → 执行 → 追加 → 重复）完全由 Pi 驱动，TinyCode 的钩子只是在骨架的关键节点上做裁决与整形。工具调用从流式响应到结果落盘的完整流水线将在下一页展开。
+这张图也印证了 ARCHITECTURE.md 的核心论断：循环的骨架（流式 → 校验 → 执行 → 追加 → 重复）完全由 Pi 驱动，LiziCode 的钩子只是在骨架的关键节点上做裁决与整形。工具调用从流式响应到结果落盘的完整流水线将在下一页展开。
 
 Sources: [ARCHITECTURE.md](ARCHITECTURE.md#L52-L61)
 
 ## 公共 API 面：六个成员背后的薄封装
 
-`TinyCodeRuntime` 除构造外只暴露六个成员，全部是对 `this.agent` 的直接透传或轻量操作：
+`LiziCodeRuntime` 除构造外只暴露六个成员，全部是对 `this.agent` 的直接透传或轻量操作：
 
 | 成员 | 签名 | 职责 |
 |------|------|------|
@@ -204,7 +204,7 @@ Sources: [runtime.ts](src/agent/runtime.ts#L76-L79)、[ARCHITECTURE.md](ARCHITEC
 
 ## 小结与延伸阅读
 
-`TinyCodeRuntime` 是整个仓库"薄壳厚策略"哲学的最佳标本：103 行代码、一个构造函数、五个钩子，就把权限、上下文卫生、压缩与持久化四套子系统挂到了第三方代理循环上。它的可读性来自两个纪律——所有钩子都是一行委托（复杂度下沉到策略对象内部），以及严格区分"策略"与"控制流"的职责边界。
+`LiziCodeRuntime` 是整个仓库"薄壳厚策略"哲学的最佳标本：103 行代码、一个构造函数、五个钩子，就把权限、上下文卫生、压缩与持久化四套子系统挂到了第三方代理循环上。它的可读性来自两个纪律——所有钩子都是一行委托（复杂度下沉到策略对象内部），以及严格区分"策略"与"控制流"的职责边界。
 
 建议按以下路径继续深入：
 

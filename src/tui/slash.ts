@@ -4,14 +4,17 @@ import type { PermissionManager } from "../permissions/manager.js";
 import type { SessionManager } from "../session/manager.js";
 import type { SkillRegistry } from "../skills/registry.js";
 import type { SubAgentManager } from "../agents/manager.js";
-import type { TinyCodeRuntime } from "../agent/runtime.js";
+import type { LiziCodeRuntime } from "../agent/runtime.js";
 
 /**
  * Everything a slash command may touch. Implemented by the TUI app so the
  * command layer stays pure logic (easy to test headlessly).
+ *
+ * 斜杠命令可能用到的所有能力。由 TUI 应用实现该接口，
+ * 使命令层保持为纯逻辑（便于在无头环境下测试）。
  */
 export interface SlashContext {
-  runtime: TinyCodeRuntime;
+  runtime: LiziCodeRuntime;
   models: ModelRegistry;
   permissions: PermissionManager;
   session: SessionManager | undefined;
@@ -19,7 +22,10 @@ export interface SlashContext {
   mcp: McpManager | undefined;
   subAgents: SubAgentManager | undefined;
   projectRoot: string;
-  /** Replace the live conversation with another session's history. */
+  /**
+   * Replace the live conversation with another session's history.
+   * 用另一个 session 的历史记录替换当前对话。
+   */
   loadSession(id: string): Promise<string[]>;
   startNewSession(): string;
   requestExit(): void;
@@ -37,10 +43,13 @@ const HELP_LINES = [
   "/agents          show sub-agent status",
   "/compact         summarize older turns to free context",
   "/status          show harness status",
-  "/exit            quit TinyCode",
+  "/exit            quit LiziCode",
 ];
 
-/** Execute one `/command`; returns transcript lines to display. */
+/**
+ * Execute one `/command`; returns transcript lines to display.
+ * 执行一条 `/命令`；返回要在 transcript 中显示的行。
+ */
 export async function executeSlashCommand(rawInput: string, ctx: SlashContext): Promise<string[]> {
   const trimmed = rawInput.trim();
   const [command, ...rest] = trimmed.split(/\s+/);
@@ -109,14 +118,14 @@ export async function executeSlashCommand(rawInput: string, ctx: SlashContext): 
     }
     case "/skills": {
       const skills = ctx.skills.list();
-      if (skills.length === 0) return ["No skills found (.tinycode/skills/<name>/SKILL.md)."];
+      if (skills.length === 0) return ["No skills found (.lizicode/skills/<name>/SKILL.md)."];
       return [
         `${skills.length} skill(s):`,
         ...skills.map((skill) => `- ${skill.name}: ${skill.description || "(no description)"}`),
       ];
     }
     case "/mcp": {
-      if (!ctx.mcp || ctx.mcp.size === 0) return ["MCP is not configured (.tinycode/config.json → mcpServers)."];
+      if (!ctx.mcp || ctx.mcp.size === 0) return ["MCP is not configured (.lizicode/config.json → mcpServers)."];
       return ctx.mcp.statuses().map((server) => {
         const statusIcon =
           server.status === "connected" ? "✓" : server.status === "error" ? "✗" : "…";

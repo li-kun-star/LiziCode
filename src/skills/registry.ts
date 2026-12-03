@@ -8,15 +8,20 @@ import { discoverSkills, type Skill } from "./loader.js";
  * SkillRegistry discovers skills from project and user directories and
  * exposes progressive disclosure: only name/description enter the system
  * prompt; full bodies are loaded on demand through the load_skill tool.
+ * SkillRegistry 从项目目录和用户目录发现技能，并提供渐进式披露：
+ * 只有名称/描述进入系统提示；完整正文通过 load_skill 工具按需加载。
  */
 export class SkillRegistry {
   private readonly skills = new Map<string, Skill>();
 
-  /** Discover from a project root plus the user-level data directory. Project wins. */
+  /**
+   * Discover from a project root plus the user-level data directory. Project wins.
+   * 从项目根目录和用户级数据目录发现技能。项目目录优先。
+   */
   discover(projectRoot: string): Skill[] {
     this.skills.clear();
-    const userRoot = path.join(os.homedir(), ".tinycode", "skills");
-    for (const skill of [...discoverSkills(userRoot), ...discoverSkills(path.join(projectRoot, ".tinycode", "skills"))]) {
+    const userRoot = path.join(os.homedir(), ".lizicode", "skills");
+    for (const skill of [...discoverSkills(userRoot), ...discoverSkills(path.join(projectRoot, ".lizicode", "skills"))]) {
       this.skills.set(skill.name, skill);
     }
     return this.list();
@@ -43,7 +48,10 @@ const loadSkillSchema = Type.Object({
   name: Type.String({ description: "Skill name as listed in the system prompt" }),
 });
 
-/** Factory for the uniform `load_skill` tool. */
+/**
+ * Factory for the uniform `load_skill` tool.
+ * 统一的 `load_skill` 工具的工厂函数。
+ */
 export function createLoadSkillTool(registry: SkillRegistry): AgentTool<typeof loadSkillSchema> {
   return {
     name: "load_skill",

@@ -1,4 +1,4 @@
-TinyCode 的权限审批只有一个闸门——`PermissionManager.check()`，但它面向两种截然不同的宿主环境：持有终端画面的 TUI，以及没有任何交互通道的无头 `-p` 模式。本文剖析这套"同一闸门、差异宿主"的设计如何通过一个**可选的提示回调**实现，以及为什么缺失回调时系统选择"安全拒绝"而非崩溃或放行。关于裁决规则本身（safe/write/destructive 三级分类、硬拒绝优先级）请先阅读 [Shell 风险分类器：safe、write 与 destructive 三级判定](13-shell-feng-xian-fen-lei-qi-safe-write-yu-destructive-san-ji-pan-ding) 与 [权限闸门裁决顺序：硬拒绝、记忆模式、auto 与 ASK 回退](14-quan-xian-zha-men-cai-jue-shun-xu-ying-ju-jue-ji-yi-mo-shi-auto-yu-ask-hui-tui)，本文聚焦在它们之上的**交互层**。
+LiziCode 的权限审批只有一个闸门——`PermissionManager.check()`，但它面向两种截然不同的宿主环境：持有终端画面的 TUI，以及没有任何交互通道的无头 `-p` 模式。本文剖析这套"同一闸门、差异宿主"的设计如何通过一个**可选的提示回调**实现，以及为什么缺失回调时系统选择"安全拒绝"而非崩溃或放行。关于裁决规则本身（safe/write/destructive 三级分类、硬拒绝优先级）请先阅读 [Shell 风险分类器：safe、write 与 destructive 三级判定](13-shell-feng-xian-fen-lei-qi-safe-write-yu-destructive-san-ji-pan-ding) 与 [权限闸门裁决顺序：硬拒绝、记忆模式、auto 与 ASK 回退](14-quan-xian-zha-men-cai-jue-shun-xu-ying-ju-jue-ji-yi-mo-shi-auto-yu-ask-hui-tui)，本文聚焦在它们之上的**交互层**。
 
 ## 设计原点：可选的 PromptFn 是一切差异的根源
 
@@ -28,9 +28,9 @@ this.deps.permissions.setPrompt((request) => showPermissionDialog(this.tui, requ
 
 ```mermaid
 flowchart TD
-    A["tinycode (交互启动)"] --> B["TuiApp 构造函数"]
+    A["lizicode (交互启动)"] --> B["TuiApp 构造函数"]
     B -->|"setPrompt(showPermissionDialog)"| G["PermissionManager.check()"]
-    C["tinycode -p '...'"] --> D["runPrintMode()<br/>默认 mode=ask<br/>不调用 setPrompt"]
+    C["lizicode -p '...'"] --> D["runPrintMode()<br/>默认 mode=ask<br/>不调用 setPrompt"]
     D --> G
     G -->|"规则 allow"| H["放行执行"]
     G -->|"规则 deny"| I["硬拒绝"]
@@ -46,7 +46,7 @@ Sources: [app.ts](src/tui/app.ts#L117)、[index.ts](src/cli/index.ts#L96-L133)�
 
 ## TUI 侧：模态对话框的交互契约
 
-`showPermissionDialog` 返回一个 Promise，用 Pi TUI 的覆盖层机制在屏幕中央渲染一张自适应宽度的卡片（宽度钳制在 50–72 列之间，随请求标题长度伸缩）。卡片内容由四部分组成：黄色高亮的 "TinyCode wants to run:" 标题、请求标题本体、灰色缩进的多行详情（如 edit 工具的替换前后文本对比）、以及灰色的判定原因。三个选项构成一个 `SelectList`：
+`showPermissionDialog` 返回一个 Promise，用 Pi TUI 的覆盖层机制在屏幕中央渲染一张自适应宽度的卡片（宽度钳制在 50–72 列之间，随请求标题长度伸缩）。卡片内容由四部分组成：黄色高亮的 "LiziCode wants to run:" 标题、请求标题本体、灰色缩进的多行详情（如 edit 工具的替换前后文本对比）、以及灰色的判定原因。三个选项构成一个 `SelectList`：
 
 - **Allow once** —— 本次放行，不留痕迹；
 - **Always allow this pattern** —— 写入会话内记忆，同族请求后续免弹窗；
@@ -86,9 +86,9 @@ Sources: [manager.ts](src/permissions/manager.ts#L37-L80)、[manager.ts](src/per
 
 ## 无头侧：ASK 即拒绝的完整推导链
 
-`-p` 模式的拒绝不是一条特殊分支，而是上一节设计的自然推论：模式默认 `ask`（CLI 未传 `--permission-mode` 时）+ `prompt` 字段保持 `undefined` → `check()` 走到 ASK 回退处发现无人应答，返回 `{ action: "deny", reason: "no permission prompt available: ..." }`。这个字符串随后被 `TinyCodeRuntime` 的 `beforeToolCall` 钩子包装成 `Permission denied: ...` 作为工具错误回灌给模型，代理会据此调整叙述（E2E 测试里模型回复"I could not delete files because permission was denied."），而不是无声失败。
+`-p` 模式的拒绝不是一条特殊分支，而是上一节设计的自然推论：模式默认 `ask`（CLI 未传 `--permission-mode` 时）+ `prompt` 字段保持 `undefined` → `check()` 走到 ASK 回退处发现无人应答，返回 `{ action: "deny", reason: "no permission prompt available: ..." }`。这个字符串随后被 `LiziCodeRuntime` 的 `beforeToolCall` 钩子包装成 `Permission denied: ...` 作为工具错误回灌给模型，代理会据此调整叙述（E2E 测试里模型回复"I could not delete files because permission was denied."），而不是无声失败。
 
-三条测试共同钉死了这套语义的边界：ask 模式下 safe 级命令（`git status`）照常执行，证明无头模式不是一刀切禁用工具；ask 级操作（`npm install left-pad`）在不弹任何对话框的情况下被拒，且工作区确实没有产生 `node_modules`；显式传入 `auto` 则同一编辑操作恢复自动化。特别值得注意的是测试自身的防御动作——`beforeEach` 中显式 `delete process.env.TINYCODE_PERMISSION_MODE`，防止开发者环境中泄漏的环境变量把隐式 auto 带进测试，这反过来提醒使用者：该环境变量是全局旁路，CI 中应当审慎设置。
+三条测试共同钉死了这套语义的边界：ask 模式下 safe 级命令（`git status`）照常执行，证明无头模式不是一刀切禁用工具；ask 级操作（`npm install left-pad`）在不弹任何对话框的情况下被拒，且工作区确实没有产生 `node_modules`；显式传入 `auto` 则同一编辑操作恢复自动化。特别值得注意的是测试自身的防御动作——`beforeEach` 中显式 `delete process.env.LIZICODE_PERMISSION_MODE`，防止开发者环境中泄漏的环境变量把隐式 auto 带进测试，这反过来提醒使用者：该环境变量是全局旁路，CI 中应当审慎设置。
 
 Sources: [index.ts](src/cli/index.ts#L103-L116)、[runtime.ts](src/agent/runtime.ts#L44-L53)、[permission-hardening.test.ts](tests/permission-hardening.test.ts#L74-L114)、[harness.e2e.test.ts](tests/harness.e2e.test.ts#L107-L128)
 
@@ -100,7 +100,7 @@ Sources: [index.ts](src/cli/index.ts#L103-L116)、[runtime.ts](src/agent/runtime
 | ASK 判定的归宿 | 弹出居中模态对话框 | 直接拒绝，reason 含 `no permission prompt available` |
 | 用户取消/Esc | 等价于 Deny | 不存在此概念 |
 | "Always" 记忆 | 可用，会话内存活、进程退出即失 | 不可达（无法触发弹窗） |
-| 恢复自动化的途径 | 启动参数 / 配置 / 环境变量设为 auto | 必须显式 `--permission-mode auto` 或 `TINYCODE_PERMISSION_MODE=auto` |
+| 恢复自动化的途径 | 启动参数 / 配置 / 环境变量设为 auto | 必须显式 `--permission-mode auto` 或 `LIZICODE_PERMISSION_MODE=auto` |
 | 提示过程抛异常 | 被 catch 后转为 deny（`permission prompt failed`） | 同样逻辑，但通常走不到 prompt |
 | 决策对模型的呈现 | 统一为工具错误消息 `Permission denied: <reason>` | 相同 |
 
@@ -116,7 +116,7 @@ Sources: [manager.ts](src/permissions/manager.ts#L82-L112)、[permission-hardeni
 
 ## 模式从哪里来：三级配置链与运行时观测
 
-`ask`/`auto` 的最终取值遵循 **CLI 参数 > 环境变量 > 配置文件** 的优先级。CLI 层对 `--permission-mode`/`--perm` 做严格枚举校验（非 ask/auto 直接报错退出）；加载器读取 `TINYCODE_PERMISSION_MODE` 环境变量覆盖配置文件中的 `permissionMode` 字段；Zod schema 将两者约束为二元枚举。`buildHarnessFromCli` 在装配完成后若检测到 CLI 标志则调用 `applyPermissionMode` 二次覆写，保证标志的最高优先级。运行期间可通过 `/status` 查看 `mode=` 与记忆模式数量，但当前代码库中没有运行时切换模式的斜杠命令——模式变更需要重启进程，这本身就是一种安全姿态：审批强度不会在会话中途被悄悄放宽。
+`ask`/`auto` 的最终取值遵循 **CLI 参数 > 环境变量 > 配置文件** 的优先级。CLI 层对 `--permission-mode`/`--perm` 做严格枚举校验（非 ask/auto 直接报错退出）；加载器读取 `LIZICODE_PERMISSION_MODE` 环境变量覆盖配置文件中的 `permissionMode` 字段；Zod schema 将两者约束为二元枚举。`buildHarnessFromCli` 在装配完成后若检测到 CLI 标志则调用 `applyPermissionMode` 二次覆写，保证标志的最高优先级。运行期间可通过 `/status` 查看 `mode=` 与记忆模式数量，但当前代码库中没有运行时切换模式的斜杠命令——模式变更需要重启进程，这本身就是一种安全姿态：审批强度不会在会话中途被悄悄放宽。
 
 Sources: [commands.ts](src/cli/commands.ts#L56-L87)、[args.ts](src/cli/args.ts#L57-L65)、[loader.ts](src/config/loader.ts#L96-L105)、[schema.ts](src/config/schema.ts#L21-L22)
 

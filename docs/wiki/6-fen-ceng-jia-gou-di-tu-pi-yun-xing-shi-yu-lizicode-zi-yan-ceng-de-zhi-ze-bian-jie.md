@@ -1,20 +1,20 @@
-TinyCode 是一个刻意保持"骨架"体量的编码智能体（Coding Agent），它的核心设计决策是：**代理循环的通用机制不自己写，全部委托给 Pi 运行时；TinyCode 自己只写围绕循环的"策略"**。本页回答一个贯穿全项目的问题——每一项能力到底来自 `@earendil-works/pi-*` 三个包，还是来自 `src/` 下的自研代码。读完本页，你将获得一张可对照源码验证的分层地图，以及三条在任何文件里都能快速判定归属的经验法则。后续各章（钩子解剖、工具体系、权限安全）都是这张地图上某条边界的放大镜视角。
+LiziCode 是一个刻意保持"骨架"体量的编码智能体（Coding Agent），它的核心设计决策是：**代理循环的通用机制不自己写，全部委托给 Pi 运行时；LiziCode 自己只写围绕循环的"策略"**。本页回答一个贯穿全项目的问题——每一项能力到底来自 `@earendil-works/pi-*` 三个包，还是来自 `src/` 下的自研代码。读完本页，你将获得一张可对照源码验证的分层地图，以及三条在任何文件里都能快速判定归属的经验法则。后续各章（钩子解剖、工具体系、权限安全）都是这张地图上某条边界的放大镜视角。
 
 Sources: [package.json](package.json#L21-L25), [ARCHITECTURE.md](ARCHITECTURE.md#L3-L4)
 
 ## 三层心智模型：表现层、策略层与内核层
 
-先建立阅读前提：下图使用 Mermaid 的 `graph TD` 语法定义一张自上而下的有向图，节点是目录或模块，箭头表示"调用/依赖"方向。整个仓库可以切成三层——**表现层**（用户在哪里输入）、**策略层**（TinyCode 自研的全部业务规则）和**内核层**（Pi 提供的通用机制）。关键观察是：箭头只允许从上往下穿越，且策略层对内核层的介入只能通过五个明确定义的注入点完成，而不是复制或重写内核逻辑。
+先建立阅读前提：下图使用 Mermaid 的 `graph TD` 语法定义一张自上而下的有向图，节点是目录或模块，箭头表示"调用/依赖"方向。整个仓库可以切成三层——**表现层**（用户在哪里输入）、**策略层**（LiziCode 自研的全部业务规则）和**内核层**（Pi 提供的通用机制）。关键观察是：箭头只允许从上往下穿越，且策略层对内核层的介入只能通过五个明确定义的注入点完成，而不是复制或重写内核逻辑。
 
 ```mermaid
 graph TD
-    subgraph presentation["表现层（TinyCode 自研）"]
+    subgraph presentation["表现层（LiziCode 自研）"]
         CLI["src/cli<br/>参数解析 · 无头 -p 模式"]
         TUI["src/tui<br/>组件组合 · 斜杠命令 · 权限对话框"]
     end
 
-    subgraph harness["策略层（TinyCode 自研主体）"]
-        RT["TinyCodeRuntime<br/>src/agent/runtime.ts"]
+    subgraph harness["策略层（LiziCode 自研主体）"]
+        RT["LiziCodeRuntime<br/>src/agent/runtime.ts"]
         PERM["permissions<br/>分类器/规则/闸门"]
         CTX["context<br/>截断与压缩"]
         SES["session<br/>JSONL 持久化"]
@@ -40,7 +40,7 @@ graph TD
     BOOT["bootstrap.ts 装配一切<br/>产出 Harness 对象"] -.-> harness
 ```
 
-这张图直接对应仓库根目录 `ARCHITECTURE.md` 开头的 ASCII 分层图：TUI 在最上层，向下经 TinyCodeRuntime 触达 Context/Permission/Session 三个策略模块，再向下才是 Pi Agent Core；工具侧则从注册表分叉出内置工具、MCP 与子代理三个来源。
+这张图直接对应仓库根目录 `ARCHITECTURE.md` 开头的 ASCII 分层图：TUI 在最上层，向下经 LiziCodeRuntime 触达 Context/Permission/Session 三个策略模块，再向下才是 Pi Agent Core；工具侧则从注册表分叉出内置工具、MCP 与子代理三个来源。
 
 Sources: [ARCHITECTURE.md](ARCHITECTURE.md#L6-L30), [package.json](package.json#L21-L25)
 
@@ -48,21 +48,21 @@ Sources: [ARCHITECTURE.md](ARCHITECTURE.md#L6-L30), [package.json](package.json#
 
 Pi 以三个独立 npm 包的形式被引入（版本锁定在 0.84.3），每个包负责一类完全不同的机制。理解这个分工是理解整张地图的前提：**`pi-agent-core` 管"循环"，`pi-ai` 管"模型 I/O"，`pi-tui` 管"画终端"**。此外还有一个非 Pi 依赖——官方 `@modelcontextprotocol/sdk`，它只服务于 MCP 客户端这一处。
 
-| 包 | 提供的核心抽象 | 具体职责 | TinyCode 如何消费 |
+| 包 | 提供的核心抽象 | 具体职责 | LiziCode 如何消费 |
 |---|---|---|---|
-| `@earendil-works/pi-agent-core` | `Agent` 类、`AgentTool`、`AgentEvent`、`StreamFn` | 拥有转录历史（`state.messages`）、执行工具、发出生命周期事件、支持 `AbortController` 中止 | `TinyCodeRuntime` 内部持有一个 `Agent` 实例并以钩子注入策略 |
+| `@earendil-works/pi-agent-core` | `Agent` 类、`AgentTool`、`AgentEvent`、`StreamFn` | 拥有转录历史（`state.messages`）、执行工具、发出生命周期事件、支持 `AbortController` 中止 | `LiziCodeRuntime` 内部持有一个 `Agent` 实例并以钩子注入策略 |
 | `@earendil-works/pi-ai` | `Model`、`builtinModels()`、`fauxProvider`、TypeBox 的 `Type` | 全提供商目录、环境变量鉴权、请求流式传输、工具参数 schema 校验 | 被 `ModelRegistry` 包裹后以 `streamFn` 形态交给 Agent |
 | `@earendil-works/pi-tui` | `TuiAltScreen`、`Editor`、`ScrollView`、`SelectList` 等 | 终端渲染器、多行编辑器、滚动视图、覆盖对话框 | 仅在 `src/tui/` 目录内被导入，用于组件拼装 |
 
 Sources: [package.json](package.json#L21-L25), [ARCHITECTURE.md](ARCHITECTURE.md#L32-L40), [tui/app.ts](src/tui/app.ts#L1-L11)
 
-最容易被误判归属的是**代理循环本身**。循环（`agentLoop`）完全活在 Pi 里：流式生成一轮助手消息 → 若含工具调用则按工具的 TypeBox schema 校验参数 → 执行钩子 → 运行工具 → 追加结果 → 重复直到没有工具调用或被中止；甚至"token 截断（length stop reason）时让挂起工具调用失败而不执行残缺参数"这种边角语义也由 Pi 处理。TinyCode 对循环的贡献是**策略，不是控制流**——仓库中没有任何代码重新推导"何时停止"或"如何解析工具调用"。这是整张地图最重要的单条边界。
+最容易被误判归属的是**代理循环本身**。循环（`agentLoop`）完全活在 Pi 里：流式生成一轮助手消息 → 若含工具调用则按工具的 TypeBox schema 校验参数 → 执行钩子 → 运行工具 → 追加结果 → 重复直到没有工具调用或被中止；甚至"token 截断（length stop reason）时让挂起工具调用失败而不执行残缺参数"这种边角语义也由 Pi 处理。LiziCode 对循环的贡献是**策略，不是控制流**——仓库中没有任何代码重新推导"何时停止"或"如何解析工具调用"。这是整张地图最重要的单条边界。
 
 Sources: [ARCHITECTURE.md](ARCHITECTURE.md#L52-L61)
 
 ## 五个策略钩子：策略注入点而非控制流改写
 
-`TinyCodeRuntime` 是全仓库唯一"触碰" `Agent` 类的地方，它只有约一百行，全部价值在于把四个构造参数钩子和一个订阅器接到 Pi 的循环上。下表列出每个钩子的位置与安装的策略——这就是策略层与内核层的**全部接触面**：
+`LiziCodeRuntime` 是全仓库唯一"触碰" `Agent` 类的地方，它只有约一百行，全部价值在于把四个构造参数钩子和一个订阅器接到 Pi 的循环上。下表列出每个钩子的位置与安装的策略——这就是策略层与内核层的**全部接触面**：
 
 | 注入点 | 安装的策略 | 定义位置 |
 |---|---|---|
@@ -85,7 +85,7 @@ flowchart TD
     G --> H["subscribe 回调：message_end<br/>SessionManager.record 同步追加 JSONL"]
 ```
 
-注意钩子的不对称性：`transformContext` 与 `afterToolCall` 是纯函数式的上下文整形（改写"模型看到什么"），`beforeToolCall` 是门卫（决定"能不能做"），`subscribe` 是旁路观察者（只记录不干预）。五种钩子没有一种会改变循环的推进逻辑——这正是"策略层"命名的原因。`TinyCodeRuntime` 其余的方法（`prompt`、`abort`、`setModel`、`compactNow`）都只是对 `agent.state` 与 Agent 方法的薄封装，其中 `compactNow` 手动压缩时直接替换 `state.messages` 数组内容。
+注意钩子的不对称性：`transformContext` 与 `afterToolCall` 是纯函数式的上下文整形（改写"模型看到什么"），`beforeToolCall` 是门卫（决定"能不能做"），`subscribe` 是旁路观察者（只记录不干预）。五种钩子没有一种会改变循环的推进逻辑——这正是"策略层"命名的原因。`LiziCodeRuntime` 其余的方法（`prompt`、`abort`、`setModel`、`compactNow`）都只是对 `agent.state` 与 Agent 方法的薄封装，其中 `compactNow` 手动压缩时直接替换 `state.messages` 数组内容。
 
 Sources: [runtime.ts](src/agent/runtime.ts#L31-L103), [ARCHITECTURE.md](ARCHITECTURE.md#L41-L47)
 
@@ -95,7 +95,7 @@ Sources: [runtime.ts](src/agent/runtime.ts#L31-L103), [ARCHITECTURE.md](ARCHITEC
 
 Sources: [bootstrap.ts](src/bootstrap.ts#L50-L64), [cli/index.ts](src/cli/index.ts#L40-L60)
 
-各子系统的职责一句话概括如下，它们全部属于 TinyCode 自研层：
+各子系统的职责一句话概括如下，它们全部属于 LiziCode 自研层：
 
 | 子系统 | 目录 | 一句话职责 | 与内核的关系 |
 |---|---|---|---|
@@ -107,7 +107,7 @@ Sources: [bootstrap.ts](src/bootstrap.ts#L50-L64), [cli/index.ts](src/cli/index.
 | 技能系统 | `src/skills` | SKILL.md 发现、摘要进提示词、`load_skill` 按需加载 | 产出一个普通 `AgentTool` |
 | MCP 集成 | `src/mcp` | stdio 服务器并行连接、状态记录、工具适配 | 基于官方 MCP SDK，适配成 `AgentTool` |
 | 子代理监督 | `src/agents` | 只读工作线程、并发上限 3、结构化报告回收 | 为 worker 各建独立 Pi `Agent` |
-| 系统提示词 | `src/agent/prompt.ts` | 组装人设、平台信息、TINY.md 记忆与技能索引 | 零 Pi 依赖的纯字符串构建 |
+| 系统提示词 | `src/agent/prompt.ts` | 组装人设、平台信息、LIZI.md 记忆与技能索引 | 零 Pi 依赖的纯字符串构建 |
 | TUI 组合 | `src/tui` | 组件树拼装、事件映射、斜杠命令、权限对话框 | 基于 pi-tui 组件拼装 |
 
 Sources: [bootstrap.ts](src/bootstrap.ts#L66-L175), [ARCHITECTURE.md](ARCHITECTURE.md#L63-L73)
@@ -120,7 +120,7 @@ Sources: [registry.ts](src/tools/registry.ts#L4-L33), [bootstrap.ts](src/bootstr
 
 拿到任何一个 `src/` 下的文件，如何快速判断它与 Pi 的关系？代码考古给出三条可操作的法则。
 
-**法则一：类型穿透全局，实现各自安家。** `AgentTool` 与 `AgentMessage` 这类 Pi 类型几乎出现在每个自研模块里——因为它们是双方共享的数据契约（工具签名、消息结构），但契约的使用者与实现者仍是 TinyCode。看到 `import type { AgentTool }` 不代表该模块"属于 Pi"，只代表它遵守 Pi 的接口约定；真正的运行时行为（读文件、跑 bash、算 diff）全部写在自研文件里。
+**法则一：类型穿透全局，实现各自安家。** `AgentTool` 与 `AgentMessage` 这类 Pi 类型几乎出现在每个自研模块里——因为它们是双方共享的数据契约（工具签名、消息结构），但契约的使用者与实现者仍是 LiziCode。看到 `import type { AgentTool }` 不代表该模块"属于 Pi"，只代表它遵守 Pi 的接口约定；真正的运行时行为（读文件、跑 bash、算 diff）全部写在自研文件里。
 
 Sources: [read.ts](src/tools/read.ts#L1-L2), [manager.ts](src/session/manager.ts#L1-L2)
 
@@ -139,10 +139,10 @@ Sources: [prompt.ts](src/agent/prompt.ts#L6-L18), [registry.ts](src/model/regist
 | 代理循环、工具调度、流式事件、中止 | Pi agent-core |
 | 提供商目录、环境变量鉴权、请求流式、schema 校验 | Pi ai |
 | 终端渲染器、编辑器、滚动视图、覆盖列表 | Pi tui |
-| 全部七个内置工具与注册表、权限三级体系、JSONL 会话、截断与压缩、系统提示词与 TINY.md、技能渐进披露、MCP 生命周期与适配（基于官方 SDK）、子代理监督、TUI 组合与斜杠命令、CLI 与配置 | TinyCode |
+| 全部七个内置工具与注册表、权限三级体系、JSONL 会话、截断与压缩、系统提示词与 LIZI.md、技能渐进披露、MCP 生命周期与适配（基于官方 SDK）、子代理监督、TUI 组合与斜杠命令、CLI 与配置 | LiziCode |
 
 Sources: [ARCHITECTURE.md](ARCHITECTURE.md#L247-L262)
 
 ## 下一步阅读建议
 
-本页建立的是"静态地图"；推荐沿两条路径深入动态行为。想看清装配顺序——即 bootstrap 如何按依赖序实例化上表中的每个子系统并塞进 Harness——请继续阅读 [Harness 装配流程：bootstrap 如何串联全部子系统](7-harness-zhuang-pei-liu-cheng-bootstrap-ru-he-chuan-lian-quan-bu-zi-xi-tong)；想逐行拆解五个钩子的实现细节，请阅读 [TinyCodeRuntime 解剖：五个策略钩子接入 Pi 代理循环](8-tinycoderuntime-jie-pou-wu-ge-ce-lue-gou-zi-jie-ru-pi-dai-li-xun-huan)。若你对地图上某条具体边界感兴趣，[统一工具注册表：内置、MCP 与子代理工具的命名空间合并](11-tong-yi-gong-ju-zhu-ce-biao-nei-zhi-mcp-yu-zi-dai-li-gong-ju-de-ming-ming-kong-jian-he-bing) 展开工具面的合并细节，[模型注册表：多提供商选择链与 Mock 模型注入](25-mo-xing-zhu-ce-biao-duo-ti-gong-shang-xuan-ze-lian-yu-mock-mo-xing-zhu-ru) 展开 pi-ai 的包装策略，而 [流式 TUI 组成：组件树、事件映射与显式重绘规则](24-liu-shi-tui-zu-cheng-zu-jian-shu-shi-jian-ying-she-yu-xian-shi-zhong-hui-gui-ze) 则展示 pi-tui 组件如何在隔离边界内被组合成完整界面。
+本页建立的是"静态地图"；推荐沿两条路径深入动态行为。想看清装配顺序——即 bootstrap 如何按依赖序实例化上表中的每个子系统并塞进 Harness——请继续阅读 [Harness 装配流程：bootstrap 如何串联全部子系统](7-harness-zhuang-pei-liu-cheng-bootstrap-ru-he-chuan-lian-quan-bu-zi-xi-tong)；想逐行拆解五个钩子的实现细节，请阅读 [LiziCodeRuntime 解剖：五个策略钩子接入 Pi 代理循环](8-lizicoderuntime-jie-pou-wu-ge-ce-lue-gou-zi-jie-ru-pi-dai-li-xun-huan)。若你对地图上某条具体边界感兴趣，[统一工具注册表：内置、MCP 与子代理工具的命名空间合并](11-tong-yi-gong-ju-zhu-ce-biao-nei-zhi-mcp-yu-zi-dai-li-gong-ju-de-ming-ming-kong-jian-he-bing) 展开工具面的合并细节，[模型注册表：多提供商选择链与 Mock 模型注入](25-mo-xing-zhu-ce-biao-duo-ti-gong-shang-xuan-ze-lian-yu-mock-mo-xing-zhu-ru) 展开 pi-ai 的包装策略，而 [流式 TUI 组成：组件树、事件映射与显式重绘规则](24-liu-shi-tui-zu-cheng-zu-jian-shu-shi-jian-ying-she-yu-xian-shi-zhong-hui-gui-ze) 则展示 pi-tui 组件如何在隔离边界内被组合成完整界面。

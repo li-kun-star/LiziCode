@@ -2,6 +2,9 @@
  * Minimal line-based diff used by the edit tool and TUI rendering.
  * LCS on lines — fine for source files of typical size; intentionally
  * dependency-free so beginners can read it.
+ * 供 edit 工具和 TUI 渲染使用的极简逐行 diff。
+ * 基于行的 LCS（最长公共子序列）——对常见大小的源文件足够用；
+ * 刻意保持零依赖，方便初学者阅读。
  */
 
 export interface DiffLine {
@@ -14,11 +17,15 @@ export interface DiffStats {
   deletions: number;
 }
 
-/** Longest-common-subsequence table diff. */
+/**
+ * Longest-common-subsequence table diff.
+ * 基于最长公共子序列表的 diff。
+ */
 export function lineDiff(before: string[], after: string[]): DiffLine[] {
   const n = before.length;
   const m = after.length;
   // lcs[i][j] = LCS length of before[i..] vs after[j..]
+  // lcs[i][j] = before[i..] 与 after[j..] 的 LCS 长度
   const lcs: Uint32Array[] = Array.from({ length: n + 1 }, () => new Uint32Array(m + 1));
   for (let i = n - 1; i >= 0; i--) {
     for (let j = m - 1; j >= 0; j--) {
@@ -57,7 +64,10 @@ export function diffStats(lines: readonly DiffLine[]): DiffStats {
   return { additions, deletions };
 }
 
-/** Collapse long runs of unchanged context into hunks with context padding. */
+/**
+ * Collapse long runs of unchanged context into hunks with context padding.
+ * 将长段未变化的上下文折叠成带上下文填充的 hunk。
+ */
 export function toHunks(lines: readonly DiffLine[], context = 3): DiffLine[][] {
   const hunks: DiffLine[][] = [];
   let current: DiffLine[] = [];
@@ -76,6 +86,7 @@ export function toHunks(lines: readonly DiffLine[], context = 3): DiffLine[][] {
       if (sawChange) current.push(line);
       else pendingContext.push(line);
       // Trim leading context to `context` lines.
+      // 将前导上下文裁剪到 `context` 行。
       if (!sawChange && pendingContext.length > context) pendingContext.shift();
     } else {
       if (!sawChange && pendingContext.length > 0 && hunks.length > 0) flush();
@@ -90,7 +101,10 @@ export function toHunks(lines: readonly DiffLine[], context = 3): DiffLine[][] {
   return hunks;
 }
 
-/** Unified-diff-style text with +/- markers, capped to `maxLines`. */
+/**
+ * Unified-diff-style text with +/- markers, capped to `maxLines`.
+ * 输出带 +/- 标记的 unified diff 风格文本，最多 `maxLines` 行。
+ */
 export function renderDiff(lines: readonly DiffLine[], maxLines = 80): string {
   const hunks = toHunks(lines);
   const out: string[] = [];

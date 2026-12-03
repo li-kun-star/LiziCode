@@ -8,6 +8,7 @@ export interface SubAgentManagerOptions {
   model: Model<any>;
   streamFn: StreamFn;
   /** Read-only tools handed to every worker. */
+  /** 分发给每个 worker 的只读工具。 */
   workerTools: AgentTool[];
   maxConcurrent?: number;
 }
@@ -21,6 +22,8 @@ interface WorkerHandle {
 /**
  * Spawns and supervises read-only worker agents. Hard cap on concurrency
  * prevents runaway agent swarms; workers cannot spawn further agents.
+ * 派生并监督只读 worker agent。并发硬上限防止 agent 群体失控；
+ * worker 不能再派生更多 agent。
  */
 export class SubAgentManager {
   private readonly workers = new Map<string, WorkerHandle>();
@@ -35,6 +38,7 @@ export class SubAgentManager {
   }
 
   /** Spawn one worker; rejects when the concurrency cap is reached. */
+  /** 派生一个 worker；达到并发上限时抛错。 */
   spawn(name: string, task: string): WorkerReport {
     const id = nextId();
     if (!isValidName(name)) throw new Error("Worker name must be 1-40 characters: letters, digits, dashes.");
@@ -84,6 +88,7 @@ export class SubAgentManager {
   }
 
   /** Resolve when the named worker (or all) finish; returns their reports. */
+  /** 当指定 worker（或全部）完成时 resolve；返回它们的报告。 */
   async wait(id?: string): Promise<WorkerReport[]> {
     const targets = id
       ? [this.requireWorker(id)]

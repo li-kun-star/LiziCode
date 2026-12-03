@@ -6,6 +6,9 @@ import { fg, bold, dim } from "./theme.js";
 /**
  * One-line summaries for tool calls/results, shared by transcript rendering
  * and (potentially) other UIs. Pure functions over tool details.
+ *
+ * 工具调用/结果的单行摘要，供 transcript 渲染（以及潜在的其他 UI）共用。
+ * 均为基于工具 details 的纯函数。
  */
 
 function argSummary(toolName: string, args: Record<string, unknown> | undefined): string {
@@ -38,7 +41,10 @@ export function formatToolStart(toolName: string, args?: Record<string, unknown>
   return `${bold(fg.brightMagenta("●"))} ${fg.brightMagenta(toolName)} ${dim(argSummary(toolName, args))}`;
 }
 
-/** Result lines under a tool entry; `details` comes from the tool itself. */
+/**
+ * Result lines under a tool entry; `details` comes from the tool itself.
+ * 工具条目下方的结果行；`details` 由工具本身提供。
+ */
 export function formatToolResultLines(
   toolName: string,
   details: unknown,

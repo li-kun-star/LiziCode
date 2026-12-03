@@ -2,14 +2,14 @@ import { describe, expect, it, beforeEach } from "vitest";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { loadConfig, dataHome, projectTinyDir } from "../src/config/loader.js";
+import { loadConfig, dataHome, projectLiziDir } from "../src/config/loader.js";
 
 let root: string;
 
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "tc-config-"));
-  delete process.env.TINYCODE_MODEL;
-  delete process.env.TINYCODE_PERMISSION_MODE;
+  delete process.env.LIZICODE_MODEL;
+  delete process.env.LIZICODE_PERMISSION_MODE;
 });
 
 describe("config loader", () => {
@@ -20,9 +20,9 @@ describe("config loader", () => {
   });
 
   it("parses a full config file", () => {
-    fs.mkdirSync(path.join(root, ".tinycode"));
+    fs.mkdirSync(path.join(root, ".lizicode"));
     fs.writeFileSync(
-      path.join(root, ".tinycode", "config.json"),
+      path.join(root, ".lizicode", "config.json"),
       JSON.stringify({
         provider: "anthropic",
         model: "claude-sonnet-4",
@@ -40,20 +40,20 @@ describe("config loader", () => {
   });
 
   it("reports schema violations as warnings instead of crashing", () => {
-    fs.mkdirSync(path.join(root, ".tinycode"));
-    fs.writeFileSync(path.join(root, ".tinycode", "config.json"), "{ permissionMode: 'sometimes' }");
+    fs.mkdirSync(path.join(root, ".lizicode"));
+    fs.writeFileSync(path.join(root, ".lizicode", "config.json"), "{ permissionMode: 'sometimes' }");
     const { warnings } = loadConfig(root);
     expect(warnings.length).toBeGreaterThan(0);
   });
 
-  it("environment overrides the file; TINYCODE_MODEL parses provider/model", () => {
-    fs.mkdirSync(path.join(root, ".tinycode"));
+  it("environment overrides the file; LIZICODE_MODEL parses provider/model", () => {
+    fs.mkdirSync(path.join(root, ".lizicode"));
     fs.writeFileSync(
-      path.join(root, ".tinycode", "config.json"),
+      path.join(root, ".lizicode", "config.json"),
       JSON.stringify({ provider: "anthropic", model: "claude-a", permissionMode: "ask" }),
     );
-    process.env.TINYCODE_MODEL = "openai/gpt-5";
-    process.env.TINYCODE_PERMISSION_MODE = "auto";
+    process.env.LIZICODE_MODEL = "openai/gpt-5";
+    process.env.LIZICODE_PERMISSION_MODE = "auto";
     const { config } = loadConfig(root);
     expect(config.provider).toBe("openai");
     expect(config.model).toBe("gpt-5");
@@ -61,9 +61,9 @@ describe("config loader", () => {
   });
 
   it("warns when config.json contains secret-looking fields", () => {
-    fs.mkdirSync(path.join(root, ".tinycode"));
+    fs.mkdirSync(path.join(root, ".lizicode"));
     fs.writeFileSync(
-      path.join(root, ".tinycode", "config.json"),
+      path.join(root, ".lizicode", "config.json"),
       JSON.stringify({ provider: "openrouter", apiKey: "sk-or-v1-abc123", mcpServers: { s: { command: "x" } } }),
     );
     const { warnings } = loadConfig(root);
@@ -73,17 +73,17 @@ describe("config loader", () => {
   });
 
   it("warns on nested sk-prefixed values even with innocuous field names", () => {
-    fs.mkdirSync(path.join(root, ".tinycode"));
+    fs.mkdirSync(path.join(root, ".lizicode"));
     fs.writeFileSync(
-      path.join(root, ".tinycode", "config.json"),
+      path.join(root, ".lizicode", "config.json"),
       JSON.stringify({ provider: "openrouter", note: "sk-v1-hidden-in-text" }),
     );
     const { warnings } = loadConfig(root);
     expect(warnings.join(" ")).toMatch(/look like API keys/);
   });
 
-  it("ignores TINYCODE_MODEL=mock (handled by the registry)", () => {
-    process.env.TINYCODE_MODEL = "mock";
+  it("ignores LIZICODE_MODEL=mock (handled by the registry)", () => {
+    process.env.LIZICODE_MODEL = "mock";
     const { config } = loadConfig(root);
     expect(config.provider).toBeUndefined();
     expect(config.model).toBeUndefined();
@@ -91,14 +91,14 @@ describe("config loader", () => {
 });
 
 describe("paths", () => {
-  it("dataHome honors TINYCODE_HOME redirect", () => {
-    process.env.TINYCODE_HOME = "/tmp/tc-home-test";
+  it("dataHome honors LIZICODE_HOME redirect", () => {
+    process.env.LIZICODE_HOME = "/tmp/tc-home-test";
     expect(dataHome()).toBe("/tmp/tc-home-test");
-    delete process.env.TINYCODE_HOME;
-    expect(dataHome()).toContain(".tinycode");
+    delete process.env.LIZICODE_HOME;
+    expect(dataHome()).toContain(".lizicode");
   });
 
-  it("projectTinyDir nests under the project root", () => {
-    expect(projectTinyDir("/work/app")).toBe(path.join("/work/app", ".tinycode"));
+  it("projectLiziDir nests under the project root", () => {
+    expect(projectLiziDir("/work/app")).toBe(path.join("/work/app", ".lizicode"));
   });
 });

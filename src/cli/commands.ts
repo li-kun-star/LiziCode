@@ -8,11 +8,11 @@ export const VERSION = "1.0.0";
 export function printHelp(): void {
   process.stdout.write(
     `
-TinyCode v${VERSION} — a minimal Coding Agent built on Pi
+LiziCode v${VERSION} — a minimal Coding Agent built on Pi
 
 Usage:
-  tinycode [options]            interactive TUI session
-  tinycode -p "<prompt>"        one-shot non-interactive run
+  lizicode [options]            interactive TUI session
+  lizicode -p "<prompt>"        one-shot non-interactive run
 
 Options:
   -h, --help                    show this help
@@ -27,23 +27,26 @@ Options:
 
 Environment:
   ANTHROPIC_API_KEY / OPENAI_API_KEY / ...   provider credentials
-  TINYCODE_MODEL=provider/model              default model
-  TINYCODE_PERMISSION_MODE=ask|auto          default permission mode
-  TINYCODE_HOME                              data directory override
+  LIZICODE_MODEL=provider/model              default model
+  LIZICODE_PERMISSION_MODE=ask|auto          default permission mode
+  LIZICODE_HOME                              data directory override
 
 Project files:
-  .tinycode/config.json         configuration (model, permissions, MCP servers)
-  .tinycode/skills/*/SKILL.md   skills
-  TINY.md                       project memory
+  .lizicode/config.json         configuration (model, permissions, MCP servers)
+  .lizicode/skills/*/SKILL.md   skills
+  LIZI.md                       project memory
 `.trimStart(),
   );
 }
 
 export function printVersion(): void {
-  process.stdout.write(`tinycode ${VERSION}\n`);
+  process.stdout.write(`lizicode ${VERSION}\n`);
 }
 
-/** Friendly error rendering shared by all entry points. */
+/**
+ * Friendly error rendering shared by all entry points.
+ * 所有入口共用的友好错误输出。
+ */
 export function reportError(error: unknown): number {
   if (error instanceof ModelNotConfiguredError) {
     process.stderr.write(`\n${error.message}\n\n`);
@@ -56,6 +59,9 @@ export function reportError(error: unknown): number {
 /**
  * Build a harness from CLI flags + config file + environment.
  * Precedence: flags > environment > config file.
+ *
+ * 由 CLI flag + 配置文件 + 环境变量构建 harness。
+ * 优先级：flag > 环境变量 > 配置文件。
  */
 export async function buildHarnessFromCli(options: {
   cwd: string;

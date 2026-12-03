@@ -12,6 +12,8 @@ export interface McpServerStatus {
 /**
  * Owns the lifecycle of every configured MCP server: connect on startup,
  * cache tool lists, expose status for /mcp, and shut everything down cleanly.
+ * 管理所有已配置 MCP 服务器的生命周期：启动时连接、缓存工具列表、
+ * 为 /mcp 提供状态，并干净地关闭一切。
  */
 export class McpManager {
   private readonly clients = new Map<string, McpClient>();
@@ -27,7 +29,10 @@ export class McpManager {
     return this.clients.size;
   }
 
-  /** Connect all servers in parallel; failures are recorded, never thrown. */
+  /**
+   * Connect all servers in parallel; failures are recorded, never thrown.
+   * 并行连接所有服务器；失败只被记录，绝不抛出。
+   */
   async startAll(): Promise<void> {
     await Promise.all(
       [...this.clients.values()].map(async (client) => {
@@ -39,7 +44,10 @@ export class McpManager {
     );
   }
 
-  /** Status snapshot for UI rendering. */
+  /**
+   * Status snapshot for UI rendering.
+   * 供 UI 渲染的状态快照。
+   */
   statuses(): McpServerStatus[] {
     return [...this.clients.values()].map((client) => ({
       name: client.serverName,

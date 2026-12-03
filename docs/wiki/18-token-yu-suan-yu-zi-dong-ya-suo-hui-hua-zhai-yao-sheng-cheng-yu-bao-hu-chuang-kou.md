@@ -1,4 +1,4 @@
-长会话是编码智能体的常态：工具调用不断累积，上下文窗口终将耗尽。TinyCode 的应对方案是一套两层上下文工程——第一层对每个工具结果做即时截断（详见[工具结果截断策略：头尾保留与完整输出归档为工件](17-gong-ju-jie-guo-jie-duan-ce-lue-tou-wei-bao-liu-yu-wan-zheng-shu-chu-gui-dang-wei-gong-jian)），第二层则在整体上下文超出预算时，把最古老的对话轮次替换为一条由 LLM 生成的摘要消息。本页聚焦第二层：token 如何被估算、压缩何时触发、"保护窗口"如何保证近期工作不被摘要吞掉，以及摘要本身是如何生成的。
+长会话是编码智能体的常态：工具调用不断累积，上下文窗口终将耗尽。LiziCode 的应对方案是一套两层上下文工程——第一层对每个工具结果做即时截断（详见[工具结果截断策略：头尾保留与完整输出归档为工件](17-gong-ju-jie-guo-jie-duan-ce-lue-tou-wei-bao-liu-yu-wan-zheng-shu-chu-gui-dang-wei-gong-jian)），第二层则在整体上下文超出预算时，把最古老的对话轮次替换为一条由 LLM 生成的摘要消息。本页聚焦第二层：token 如何被估算、压缩何时触发、"保护窗口"如何保证近期工作不被摘要吞掉，以及摘要本身是如何生成的。
 
 ## 压缩流水线的全景
 
@@ -22,7 +22,7 @@ Sources: [manager.ts](src/context/manager.ts#L15-L22), [manager.ts](src/context/
 
 ## Token 预算：确定性估算与三级默认值
 
-判断"上下文是否过大"需要一个 token 计数器，但 TinyCode 刻意不依赖任何 provider 的 tokenizer API。`estimateTokens` 把每条消息做 `JSON.stringify` 后按字符数累加，再除以 4 向上取整——注释直言这是粗略估计（约 4 字符 ≈ 1 token），但它离线可用、完全确定性，且在 provider 返回真实 usage 时可以做得更准（只是当前实现选择了不依赖它）：
+判断"上下文是否过大"需要一个 token 计数器，但 LiziCode 刻意不依赖任何 provider 的 tokenizer API。`estimateTokens` 把每条消息做 `JSON.stringify` 后按字符数累加，再除以 4 向上取整——注释直言这是粗略估计（约 4 字符 ≈ 1 token），但它离线可用、完全确定性，且在 provider 返回真实 usage 时可以做得更准（只是当前实现选择了不依赖它）：
 
 ```typescript
 export function estimateTokens(messages: readonly AgentMessage[]): number {
@@ -85,7 +85,7 @@ Sources: [compact.ts](src/context/compact.ts#L18-L69), [bootstrap.ts](src/bootst
 
 摘要文本不会以系统提示词的身份回归，而是被 `compactSummaryMessage` 包装成一条 **user 角色消息**，外层套 `<conversation-summary>` XML 标签，尾随一句 "Earlier conversation was summarized above. Continue from the current state."。选择 user 角色而非 system 有双重意义：其一，多数 provider 对 system 消息有唯一性或位置约束，动态插队容易踩坑；其二，user 消息天然满足后续切分所需的边界条件——摘要消息本身就是下一次压缩的合法切点。
 
-接线发生在 `TinyCodeRuntime` 构造函数中：`transformContext` 钩子由 `contextManager.makeTransformContext(summarize)` 工厂生成，闭包捕获了摘要器。该钩子在 Pi 代理循环的每次请求前执行，形成"检查 → 压缩 → 再发请求"的隐式前置步骤。由于 `compact` 是异步的且接受 `AbortSignal`，用户中断操作也能传播到正在进行的摘要调用。
+接线发生在 `LiziCodeRuntime` 构造函数中：`transformContext` 钩子由 `contextManager.makeTransformContext(summarize)` 工厂生成，闭包捕获了摘要器。该钩子在 Pi 代理循环的每次请求前执行，形成"检查 → 压缩 → 再发请求"的隐式前置步骤。由于 `compact` 是异步的且接受 `AbortSignal`，用户中断操作也能传播到正在进行的摘要调用。
 
 ```mermaid
 sequenceDiagram
@@ -111,7 +111,7 @@ Sources: [compact.ts](src/context/compact.ts#L71-L79), [runtime.ts](src/agent/ru
 
 ## 自动压缩之外：手动 `/compact` 与用量可视化
 
-除了请求前的自动触发，`TinyCodeRuntime.compactNow` 暴露了一个手动入口，由 TUI 斜杠命令 `/compact` 调用。它与自动路径共享同一个 `compact` 方法和保护窗口逻辑，差异在于反馈方式：完成后返回一行状态报告，形如 `Compacted: 42 → 13 messages (~88000 → ~21000 tokens est.)`；若无可压缩内容则提示 "Nothing compactable (recent conversation is protected)"。手动压缩直接原地改写 `agent.state.messages`，后续轮次立即受益于瘦身后的上下文。
+除了请求前的自动触发，`LiziCodeRuntime.compactNow` 暴露了一个手动入口，由 TUI 斜杠命令 `/compact` 调用。它与自动路径共享同一个 `compact` 方法和保护窗口逻辑，差异在于反馈方式：完成后返回一行状态报告，形如 `Compacted: 42 → 13 messages (~88000 → ~21000 tokens est.)`；若无可压缩内容则提示 "Nothing compactable (recent conversation is protected)"。手动压缩直接原地改写 `agent.state.messages`，后续轮次立即受益于瘦身后的上下文。
 
 用量的可观测性由底部状态栏承担：它展示 `ctx ~XX.Xk / ~YY.Yk` 格式的估算值与上限（若模型声明了 contextWindow）。这让开发者能在压缩触发前直观看到预算消耗曲线，而非被动等待摘要出现。关于斜杠命令的完整清单，参见[交互式 TUI 使用指南：快捷键、输入与斜杠命令](4-jiao-hu-shi-tui-shi-yong-zhi-nan-kuai-jie-jian-shu-ru-yu-xie-gang-ming-ling)。
 
@@ -135,5 +135,5 @@ Sources: [tests/context.test.ts](tests/context.test.ts#L146-L207)
 理解了整体上下文工程的两层防御后，建议按以下顺序深入相邻主题：
 
 - 想了解第一层防御（单条工具结果的头尾保留与工件归档）如何与本页的全局压缩互补，请阅读[工具结果截断策略：头尾保留与完整输出归档为工件](17-gong-ju-jie-guo-jie-duan-ce-lue-tou-wei-bao-liu-yu-wan-zheng-shu-chu-gui-dang-wei-gong-jian)。
-- 想弄清 `transformContext` 在五个策略钩子中的确切位置及其与 Pi 运行时的关系，请阅读[TinyCodeRuntime 解剖：五个策略钩子接入 Pi 代理循环](8-tinycoderuntime-jie-pou-wu-ge-ce-lue-gou-zi-jie-ru-pi-dai-li-xun-huan)。
+- 想弄清 `transformContext` 在五个策略钩子中的确切位置及其与 Pi 运行时的关系，请阅读[LiziCodeRuntime 解剖：五个策略钩子接入 Pi 代理循环](8-lizicoderuntime-jie-pou-wu-ge-ce-lue-gou-zi-jie-ru-pi-dai-li-xun-huan)。
 - 想知道摘要调用背后的模型解析链与 `contextWindow` 从何而来，请阅读[模型注册表：多提供商选择链与 Mock 模型注入](25-mo-xing-zhu-ce-biao-duo-ti-gong-shang-xuan-ze-lian-yu-mock-mo-xing-zhu-ru)。

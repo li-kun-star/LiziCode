@@ -1,4 +1,4 @@
-TinyCode 的交互界面是一个构建在 `@earendil-works/pi-tui`（v0.84.3）之上的全屏终端应用，全部界面代码集中在 `src/tui/` 下约 950 行 TypeScript 中。本页从三个维度解剖它的组成方式：**组件树**如何用 flex 式布局堆叠出全屏结构；**事件映射**如何把代理循环的 `AgentEvent` 流翻译为具体的 UI 变更；以及 **显式重绘规则**——pi-tui 不做自动脏检查，渲染帧完全由代码中的 `requestRender()` 调用驱动。理解这三者后，你会明白为什么这个 TUI 在流式输出时既流畅又可预测。
+LiziCode 的交互界面是一个构建在 `@earendil-works/pi-tui`（v0.84.3）之上的全屏终端应用，全部界面代码集中在 `src/tui/` 下约 950 行 TypeScript 中。本页从三个维度解剖它的组成方式：**组件树**如何用 flex 式布局堆叠出全屏结构；**事件映射**如何把代理循环的 `AgentEvent` 流翻译为具体的 UI 变更；以及 **显式重绘规则**——pi-tui 不做自动脏检查，渲染帧完全由代码中的 `requestRender()` 调用驱动。理解这三者后，你会明白为什么这个 TUI 在流式输出时既流畅又可预测。
 
 ## 全屏组件树：AltScreen 布局根与三层堆叠
 
@@ -98,7 +98,7 @@ sequenceDiagram
 
 ## 显式重绘规则：谁在什么时候调用 requestRender
 
-pi-tui 采用**显式重绘模型**：修改组件不会自动触发屏幕更新，只有 `tui.requestRender()` 才会请求一帧重绘。TinyCode 遵循的规则可以归纳为三条。
+pi-tui 采用**显式重绘模型**：修改组件不会自动触发屏幕更新，只有 `tui.requestRender()` 才会请求一帧重绘。LiziCode 遵循的规则可以归纳为三条。
 
 **规则一：状态变更点显式请求渲染。** 全部调用点集中在五处——`refreshStatusBar()` 内部（所以每个代理事件天然带动一次重绘）、斜杠命令结果写入转录后、busy 时拒绝重复提交的提示后、以及每次 `handleInterrupt` 收尾处。除此之外没有任何定时器或动画循环去"猜"何时该重绘。
 
@@ -134,4 +134,4 @@ Sources: [slash.ts](src/slash.ts), [slash.ts](src/tui/slash.ts#L10-L22), [slash.
 
 ## 小结
 
-TinyCode 的 TUI 证明了一个编码智能体的界面可以非常薄：一棵静态装配的全屏组件树、一条单向的 `AgentEvent → UI 变更` 映射管道、加上少量纪律性的 `requestRender()` 调用点。两阶段流式渲染（Text 换 Markdown）、以 `toolCallId` 配对的工具条目、拉取式的 LoaderHost，这三处设计共同把"流式输出的正确性"从运气变成了结构性保证。想继续深入的话：事件的上游生产者是[代理循环与工具执行流水线：从流式响应到结果落盘](9-dai-li-xun-huan-yu-gong-ju-zhi-xing-liu-shui-xian-cong-liu-shi-xiang-ying-dao-jie-guo-luo-pan)，状态栏 token 数字背后的估算来自[Token 预算与自动压缩：会话摘要生成与保护窗口](18-token-yu-suan-yu-zi-dong-ya-suo-hui-hua-zhai-yao-sheng-cheng-yu-bao-hu-chuang-kou)；这套界面如何被端到端验证，则见[质量门禁：PTY 级 TUI 测试与 Node 多版本 CI](27-zhi-liang-men-jin-pty-ji-tui-ce-shi-yu-node-duo-ban-ben-ci)。下一站推荐阅读[模型注册表：多提供商选择链与 Mock 模型注入](25-mo-xing-zhu-ce-biao-duo-ti-gong-shang-xuan-ze-lian-yu-mock-mo-xing-zhu-ru)。
+LiziCode 的 TUI 证明了一个编码智能体的界面可以非常薄：一棵静态装配的全屏组件树、一条单向的 `AgentEvent → UI 变更` 映射管道、加上少量纪律性的 `requestRender()` 调用点。两阶段流式渲染（Text 换 Markdown）、以 `toolCallId` 配对的工具条目、拉取式的 LoaderHost，这三处设计共同把"流式输出的正确性"从运气变成了结构性保证。想继续深入的话：事件的上游生产者是[代理循环与工具执行流水线：从流式响应到结果落盘](9-dai-li-xun-huan-yu-gong-ju-zhi-xing-liu-shui-xian-cong-liu-shi-xiang-ying-dao-jie-guo-luo-pan)，状态栏 token 数字背后的估算来自[Token 预算与自动压缩：会话摘要生成与保护窗口](18-token-yu-suan-yu-zi-dong-ya-suo-hui-hua-zhai-yao-sheng-cheng-yu-bao-hu-chuang-kou)；这套界面如何被端到端验证，则见[质量门禁：PTY 级 TUI 测试与 Node 多版本 CI](27-zhi-liang-men-jin-pty-ji-tui-ce-shi-yu-node-duo-ban-ben-ci)。下一站推荐阅读[模型注册表：多提供商选择链与 Mock 模型注入](25-mo-xing-zhu-ce-biao-duo-ti-gong-shang-xuan-ze-lian-yu-mock-mo-xing-zhu-ru)。

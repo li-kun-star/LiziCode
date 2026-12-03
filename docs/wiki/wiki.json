@@ -42,9 +42,9 @@
       "level": "Beginner"
     },
     {
-      "slug": "6-fen-ceng-jia-gou-di-tu-pi-yun-xing-shi-yu-tinycode-zi-yan-ceng-de-zhi-ze-bian-jie",
-      "title": "分层架构地图：Pi 运行时与 TinyCode 自研层的职责边界",
-      "file": "6-fen-ceng-jia-gou-di-tu-pi-yun-xing-shi-yu-tinycode-zi-yan-ceng-de-zhi-ze-bian-jie.md",
+      "slug": "6-fen-ceng-jia-gou-di-tu-pi-yun-xing-shi-yu-lizicode-zi-yan-ceng-de-zhi-ze-bian-jie",
+      "title": "分层架构地图：Pi 运行时与 LiziCode 自研层的职责边界",
+      "file": "6-fen-ceng-jia-gou-di-tu-pi-yun-xing-shi-yu-lizicode-zi-yan-ceng-de-zhi-ze-bian-jie.md",
       "section": "深入剖析",
       "group": "架构总览",
       "level": "Intermediate"
@@ -58,9 +58,9 @@
       "level": "Intermediate"
     },
     {
-      "slug": "8-tinycoderuntime-jie-pou-wu-ge-ce-lue-gou-zi-jie-ru-pi-dai-li-xun-huan",
-      "title": "TinyCodeRuntime 解剖：五个策略钩子接入 Pi 代理循环",
-      "file": "8-tinycoderuntime-jie-pou-wu-ge-ce-lue-gou-zi-jie-ru-pi-dai-li-xun-huan.md",
+      "slug": "8-lizicoderuntime-jie-pou-wu-ge-ce-lue-gou-zi-jie-ru-pi-dai-li-xun-huan",
+      "title": "LiziCodeRuntime 解剖：五个策略钩子接入 Pi 代理循环",
+      "file": "8-lizicoderuntime-jie-pou-wu-ge-ce-lue-gou-zi-jie-ru-pi-dai-li-xun-huan.md",
       "section": "深入剖析",
       "group": "智能体运行时",
       "level": "Advanced"

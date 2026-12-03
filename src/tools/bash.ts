@@ -28,6 +28,8 @@ export interface BashDetails {
 /**
  * Capture a stream keeping head and tail when output exceeds the cap.
  * Long build/test logs have context at the start and errors at the end.
+ * 捕获输出流，超过上限时保留头部和尾部。
+ * 较长的构建/测试日志通常开头是上下文信息，结尾是错误信息。
  */
 class Capture {
   private head = "";
@@ -48,6 +50,7 @@ class Capture {
     this.dropped += overflow;
     this.truncated = true;
     // Keep cap/2 at each end.
+    // 首尾各保留 cap/2。
     const keep = Math.floor(this.cap / 2);
     const text = this.head + chunk + this.tail;
     this.head = text.slice(0, keep);
@@ -63,6 +66,8 @@ class Capture {
 /**
  * bash(command, cwd?, timeoutMs?) — run a shell command inside the project.
  * Supports timeout and AbortSignal; output is captured and capped.
+ * 在项目内运行 shell 命令。
+ * 支持超时和 AbortSignal；输出会被捕获并截断到上限。
  */
 export function createBashTool(projectRoot: string): AgentTool<typeof bashSchema> {
   return {

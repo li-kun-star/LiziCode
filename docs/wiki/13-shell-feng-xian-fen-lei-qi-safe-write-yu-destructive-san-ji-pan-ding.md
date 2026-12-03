@@ -1,4 +1,4 @@
-当模型发出一条 `bash` 工具调用时，TinyCode 必须在执行前回答一个问题：这条命令有多危险？答案由 `src/permissions/classifier.ts` 中的一个约百行的纯函数给出——它把任意 shell 命令字符串归入 `safe`、`write`、`destructive` 三级之一，并附上一份人类可读的判定理由。本页剖析这个分类器的完整判定逻辑：它的风险模型、分段流水线、规则清单，以及三级结果如何驱动后续的放行/询问决策。需要预先说明的是，源码注释明确声明这是一个**启发式路由器**——它的职责是在 ALLOW 与 ASK 之间做路由，而不是充当操作系统沙箱。
+当模型发出一条 `bash` 工具调用时，LiziCode 必须在执行前回答一个问题：这条命令有多危险？答案由 `src/permissions/classifier.ts` 中的一个约百行的纯函数给出——它把任意 shell 命令字符串归入 `safe`、`write`、`destructive` 三级之一，并附上一份人类可读的判定理由。本页剖析这个分类器的完整判定逻辑：它的风险模型、分段流水线、规则清单，以及三级结果如何驱动后续的放行/询问决策。需要预先说明的是，源码注释明确声明这是一个**启发式路由器**——它的职责是在 ALLOW 与 ASK 之间做路由，而不是充当操作系统沙箱。
 
 Sources: [classifier.ts](src/permissions/classifier.ts#L1-L11)
 
@@ -22,7 +22,7 @@ flowchart LR
 
 Sources: [ARCHITECTURE.md](ARCHITECTURE.md#L114-L134), [rules.ts](src/permissions/rules.ts#L3), [rules.ts](src/permissions/rules.ts#L84-L106)
 
-从调用链上游看，`TinyCodeRuntime` 在构造 Pi 代理循环时注册了 `beforeToolCall` 策略钩子，每次工具执行前都会调用 `permissions.check()`；一旦裁决为 deny，钩子返回 `{ block: true }` 并把拒绝理由回写给模型。也就是说，分类器的结论虽然产生于静态规则层，但它的最终效力是通过这个运行时钩子落地的。
+从调用链上游看，`LiziCodeRuntime` 在构造 Pi 代理循环时注册了 `beforeToolCall` 策略钩子，每次工具执行前都会调用 `permissions.check()`；一旦裁决为 deny，钩子返回 `{ block: true }` 并把拒绝理由回写给模型。也就是说，分类器的结论虽然产生于静态规则层，但它的最终效力是通过这个运行时钩子落地的。
 
 Sources: [runtime.ts](src/agent/runtime.ts#L44-L53)
 

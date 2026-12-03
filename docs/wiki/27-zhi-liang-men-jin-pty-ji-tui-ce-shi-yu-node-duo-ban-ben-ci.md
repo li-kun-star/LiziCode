@@ -1,8 +1,8 @@
-本页剖析 TinyCode 测试体系的最后一道防线：在**真实伪终端（PTY）中驱动的交互式 TUI 冒烟测试**，以及在 **Node 22/24 双版本矩阵上执行完整质量门禁的 CI 流水线**。前一页的 E2E 测试证明了"真实代理循环能修复坏项目"，而本页回答的是更底层的问题——*当用户真正打开一个终端、敲下键盘时，这个 TUI 是否还能干净地启动、响应与退出？*
+本页剖析 LiziCode 测试体系的最后一道防线：在**真实伪终端（PTY）中驱动的交互式 TUI 冒烟测试**，以及在 **Node 22/24 双版本矩阵上执行完整质量门禁的 CI 流水线**。前一页的 E2E 测试证明了"真实代理循环能修复坏项目"，而本页回答的是更底层的问题——*当用户真正打开一个终端、敲下键盘时，这个 TUI 是否还能干净地启动、响应与退出？*
 
 ## 质量门禁的分层结构
 
-TinyCode 的测试体系呈现清晰的金字塔结构，每一层验证的对象粒度不同。组件级测试在进程内直接渲染 `TranscriptView`、`StatusBar` 并断言输出文本；E2E 测试用脚本化 Mock 模型驱动真实的代理循环；而 PTY 冒烟测试则把整个 CLI 作为**独立操作系统进程**启动，通过内核伪终端与之对话，验证从按键输入到进程退出码的全链路。
+LiziCode 的测试体系呈现清晰的金字塔结构，每一层验证的对象粒度不同。组件级测试在进程内直接渲染 `TranscriptView`、`StatusBar` 并断言输出文本；E2E 测试用脚本化 Mock 模型驱动真实的代理循环；而 PTY 冒烟测试则把整个 CLI 作为**独立操作系统进程**启动，通过内核伪终端与之对话，验证从按键输入到进程退出码的全链路。
 
 ```mermaid
 flowchart TD
@@ -26,7 +26,7 @@ Sources: [tui.test.ts](tests/tui.test.ts#L12-L51)、[README.md](README.md#L178-L
 
 **轮询等待**由 `waitFor(probe, timeoutMs, label)` 实现——每 100ms 探测一次条件，超时则抛出带标签的错误（如 `"PTY smoke timeout waiting for: startup banner"`），让失败原因一目了然。
 
-**ANSI 净化**由 `stripAnsi` 完成，用一条正则同时剥除 CSI 序列（`\x1b[...字母`）和 OSC 序列（`\x1b]...\x07`），使得对人类可读文本（如 `"TinyCode v1.0"`）的断言不受光标控制码干扰。
+**ANSI 净化**由 `stripAnsi` 完成，用一条正则同时剥除 CSI 序列（`\x1b[...字母`）和 OSC 序列（`\x1b]...\x07`），使得对人类可读文本（如 `"LiziCode v1.0"`）的断言不受光标控制码干扰。
 
 Sources: [tui.pty.test.ts](tests/tui.pty.test.ts#L9-L22)、[tui.pty.test.ts](tests/tui.pty.test.ts#L24-L33)、[tui.pty.test.ts](tests/tui.pty.test.ts#L42-L74)、[tui.pty.test.ts](tests/tui.pty.test.ts#L37-L40)
 
@@ -61,11 +61,11 @@ sequenceDiagram
 
     T->>P: pty.spawn(node, [cli], 120x40)
     P->>C: 启动子进程
-    C-->>T: 横幅 "TinyCode v1.0"
+    C-->>T: 横幅 "LiziCode v1.0"
     T->>P: write("hello")
     C-->>T: 编辑器回显 hello
     T->>P: write("\r") 单独提交
-    C-->>T: "TinyCode mock model" 响应
+    C-->>T: "LiziCode mock model" 响应
     T->>P: write("/exit") + ESC 关菜单 + "\r"
     C-->>T: onExit(code=0)
     T->>T: 校验 ~/.sessions/*.jsonl 含对话内容
@@ -75,15 +75,15 @@ Sources: [tui.pty.test.ts](tests/tui.pty.test.ts#L102-L111)、[tui.pty.test.ts](
 
 ## 三条冒烟场景与隔离环境设计
 
-三条测试各自守护一条用户可感知的生命周期路径。所有场景都遵循相同的隔离纪律：`fs.mkdtempSync` 在系统临时目录创建独立的 home 与工作目录，并通过 `TINYCODE_HOME` 环境变量重定向数据目录——这是项目测试体系的通用约定。`makeEnv` 工具函数统一注入 `TINYCODE_MODEL=mock` 与 `TERM=xterm-256color`，并提供可选的密钥剥离开关：用正则 `/API_KEY$|_TOKEN$/` 删除所有疑似凭证的环境变量，同时移除 `TINYCODE_MODEL` 让模型解析故意失败。
+三条测试各自守护一条用户可感知的生命周期路径。所有场景都遵循相同的隔离纪律：`fs.mkdtempSync` 在系统临时目录创建独立的 home 与工作目录，并通过 `LIZICODE_HOME` 环境变量重定向数据目录——这是项目测试体系的通用约定。`makeEnv` 工具函数统一注入 `LIZICODE_MODEL=mock` 与 `TERM=xterm-256color`，并提供可选的密钥剥离开关：用正则 `/API_KEY$|_TOKEN$/` 删除所有疑似凭证的环境变量，同时移除 `LIZICODE_MODEL` 让模型解析故意失败。
 
 | 场景 | 退出方式 | 核心断言 | 单测超时 |
 |---|---|---|---|
 | 完整对话闭环 | `/exit` 命令 | 退出码 0；会话 `.jsonl` 文件含 `"hello"` 与 `"mock model"` | 90 秒 |
-| 无密钥引导面板 | Ctrl+D（`\x04`） | 出现 `"Setup required"` 面板；状态栏显示 `mock/tinycode-mock`；无配置下 Mock 模型仍可应答 | 90 秒 |
+| 无密钥引导面板 | Ctrl+D（`\x04`） | 出现 `"Setup required"` 面板；状态栏显示 `mock/lizicode-mock`；无配置下 Mock 模型仍可应答 | 90 秒 |
 | 双击 Ctrl+C | 两次 SIGINT | 出现二次提示后干净退出，退出码 0 | 60 秒 |
 
-第二条场景尤其体现防御性思维：它剥离了宿主环境的全部 API 密钥来模拟"零配置新用户"，验证引导面板正确出现、状态栏回落到 `mock/tinycode-mock`，且 Mock 模型在此状态下依然能够应答——即"未配置也能跑通"是受测试保护的产品契约，而非偶然行为。
+第二条场景尤其体现防御性思维：它剥离了宿主环境的全部 API 密钥来模拟"零配置新用户"，验证引导面板正确出现、状态栏回落到 `mock/lizicode-mock`，且 Mock 模型在此状态下依然能够应答——即"未配置也能跑通"是受测试保护的产品契约，而非偶然行为。
 
 Sources: [tui.pty.test.ts](tests/tui.pty.test.ts#L76-L90)、[tui.pty.test.ts](tests/tui.pty.test.ts#L141-L146)、[tui.pty.test.ts](tests/tui.pty.test.ts#L152-L178)
 
@@ -109,7 +109,7 @@ flowchart LR
     F --> G["CLI smoke<br/>--version / --help / -p 一次性模式"]
 ```
 
-值得注意的是最后一步的 CLI 冒烟检查：除了验证 `--version` 和 `--help` 正常输出外，还执行了一次真实的一次性模式调用——`TINYCODE_MODEL=mock TINYCODE_HOME="$PWD/.tmp/ci-home" node dist/cli/index.js -p "hello"` 并 grep 断言输出包含 `"TinyCode mock model"`。这让 CI 在无头路径上也做了一次最小闭环验证，与 PTY 测试的交互式路径互为补充。
+值得注意的是最后一步的 CLI 冒烟检查：除了验证 `--version` 和 `--help` 正常输出外，还执行了一次真实的一次性模式调用——`LIZICODE_MODEL=mock LIZICODE_HOME="$PWD/.tmp/ci-home" node dist/cli/index.js -p "hello"` 并 grep 断言输出包含 `"LiziCode mock model"`。这让 CI 在无头路径上也做了一次最小闭环验证，与 PTY 测试的交互式路径互为补充。
 
 Sources: [ci.yml](.github/workflows/ci.yml#L3-L15)、[ci.yml](.github/workflows/ci.yml#L31-L48)、[package.json](package.json#L7-L9)
 

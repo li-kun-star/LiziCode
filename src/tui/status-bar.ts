@@ -15,6 +15,9 @@ export interface StatusBarData {
 /**
  * Bottom bar: ● state  model  cwd · ctx tokens · SUB-AGENTS n/m RUNNING · session id
  * Rendered as one composed line so long model ids never wrap mid-token.
+ *
+ * 底部状态栏：● 状态  模型  cwd · ctx token 数 · SUB-AGENTS n/m RUNNING · session id。
+ * 渲染为一条组合好的整行，避免过长的模型 id 在 token 中间换行。
  */
 export class StatusBar {
   readonly component = new Text("");
@@ -38,7 +41,10 @@ export class StatusBar {
     this.component.setText(segments.join(` ${fg.gray("·")} `));
   }
 
-  /** Convenience for tests and headless rendering. */
+  /**
+   * Convenience for tests and headless rendering.
+   * 方便测试与无头渲染使用的便捷方法。
+   */
   render(width: number): string[] {
     return this.component.render(width);
   }
